@@ -1,0 +1,916 @@
+* {
+    box-sizing: border-box
+}
+
+body {
+    margin: 0;
+    background: #030b10;
+    color: #e9e5d7;
+    font-family: system-ui, sans-serif;
+    overflow: hidden
+}
+
+canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none
+}
+
+header,
+aside,
+main,
+footer {
+    position: fixed;
+    z-index: 2
+}
+
+header {
+    top: 28px;
+    left: 32px;
+    right: 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    letter-spacing: .18em;
+    color: #e9ce92
+}
+
+small {
+    font-size: 10px;
+    letter-spacing: .15em;
+    color: #a9b5b2
+}
+
+aside {
+    top: 100px;
+    padding: 18px;
+    border: 1px solid #d9c48a30;
+    background: #07141088;
+    backdrop-filter: blur(12px);
+    border-radius: 12px;
+    display: grid;
+    gap: 10px
+}
+
+.count {
+    left: 32px
+}
+
+.collection {
+    right: 32px
+}
+
+strong {
+    font-size: 23px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums
+}
+
+main {
+    bottom: 75px;
+    text-align: center;
+    left: 0;
+    right: 0;
+    pointer-events: none
+}
+
+main p {
+    font-size: 10px;
+    letter-spacing: .35em;
+    color: #d6b978
+}
+
+h1 {
+    font: italic 48px Georgia;
+    margin: 8px 0 14px
+}
+
+button {
+    pointer-events: auto;
+    background: #0c201ccc;
+    border: 1px solid #c9b57a66;
+    color: #f3dfad;
+    padding: 10px 16px;
+    border-radius: 30px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 12px
+}
+
+button:hover {
+    background: #355343
+}
+
+footer {
+    bottom: 20px;
+    left: 24px;
+    right: 24px;
+    display: flex;
+    gap: 8px;
+    justify-content: center
+}
+
+dialog {
+    background: #0a1b19;
+    color: #f8e8bd;
+    border: 1px solid #c9b57a;
+    border-radius: 20px;
+    padding: 32px;
+    text-align: center;
+    width: min(90%, 420px)
+}
+
+dialog::backdrop {
+    background: #0009;
+    backdrop-filter: blur(6px)
+}
+
+#gifts {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3
+}
+
+.gift {
+    position: absolute;
+    font-size: 42px;
+    background: transparent;
+    border: 0;
+    filter: drop-shadow(0 0 18px gold);
+    animation: fall 2s cubic-bezier(.2, .8, .3, 1) both, bob 2s 2s infinite alternate
+}
+
+@keyframes fall {
+    from {
+        transform: translateY(-100vh)
+    }
+
+    to {
+        transform: translateY(0)
+    }
+}
+
+@keyframes bob {
+    to {
+        transform: translateY(-12px)
+    }
+}
+
+#toast {
+    position: fixed;
+    top: 75px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #ffe4a1;
+    text-align: center;
+    z-index: 5;
+    pointer-events: none
+}
+
+.cinema header,
+.cinema aside,
+.cinema main,
+.cinema footer button:not(#cinema) {
+    display: none
+}
+
+@media(max-width:600px) {
+    header {
+        left: 14px;
+        right: 14px;
+        top: 16px;
+        font-size: 12px
+    }
+
+    header small {
+        display: none
+    }
+
+    aside {
+        top: 54px;
+        padding: 10px;
+        gap: 5px
+    }
+
+    .count {
+        left: 12px
+    }
+
+    .collection {
+        right: 12px
+    }
+
+    strong {
+        font-size: 15px
+    }
+
+    small {
+        font-size: 8px
+    }
+
+    h1 {
+        font-size: 36px
+    }
+
+    main {
+        bottom: 65px
+    }
+
+}
+
+/* =========================================
+   CHRISTMAS THEME SELECTOR
+   ========================================= */
+
+:root {
+    --theme-primary: #53f6ad;
+    --theme-secondary: #ffe3a0;
+    --theme-background: #030b10;
+}
+
+
+/* หน้าต่างเลือกธีม */
+.theme-panel {
+    position: fixed;
+    top: 50%;
+    right: 24px;
+
+    width: 350px;
+    max-width: calc(100vw - 48px);
+    max-height: 85vh;
+
+    padding: 24px;
+    box-sizing: border-box;
+    overflow-y: auto;
+
+    background: rgba(8, 15, 24, 0.92);
+
+    backdrop-filter: blur(25px);
+    -webkit-backdrop-filter: blur(25px);
+
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 24px;
+
+    box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.5),
+        0 0 30px rgba(255, 255, 255, 0.04);
+
+    color: white;
+
+    opacity: 0;
+    visibility: hidden;
+
+    transform: translate(120%, -50%);
+
+    transition:
+        transform 0.45s ease,
+        opacity 0.45s ease,
+        visibility 0.45s;
+
+    z-index: 1000;
+}
+
+
+/* เมื่อเปิดหน้าต่าง */
+.theme-panel.active {
+    opacity: 1;
+    visibility: visible;
+
+    transform: translate(0, -50%);
+}
+
+
+/* ส่วนหัว */
+.theme-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.theme-header h2 {
+    font-size: 23px;
+    font-weight: 500;
+
+    margin: 8px 0;
+}
+
+.theme-subtitle {
+    font-size: 9px;
+    letter-spacing: 2px;
+
+    color: var(--theme-secondary);
+}
+
+.theme-description {
+    font-size: 12px;
+    color: #94a3b8;
+
+    margin-bottom: 22px;
+}
+
+
+/* ปุ่มปิด */
+.close-theme {
+    width: 34px;
+    height: 34px;
+
+    border-radius: 50%;
+    border: 1px solid #ffffff20;
+
+    background: #ffffff08;
+    color: white;
+
+    font-size: 24px;
+    cursor: pointer;
+}
+
+.close-theme:hover {
+    background: #ffffff20;
+}
+
+
+/* ตารางธีม */
+.theme-list {
+    display: grid;
+
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 12px;
+}
+
+
+/* การ์ดธีม */
+.theme-card {
+    position: relative;
+
+    padding: 10px;
+
+    border-radius: 14px;
+    border: 1px solid #ffffff15;
+
+    background: #ffffff05;
+    color: white;
+
+    cursor: pointer;
+
+    transition: 0.3s ease;
+}
+
+.theme-card:hover {
+    transform: translateY(-4px);
+
+    border-color: var(--card-color);
+
+    box-shadow: 0 0 20px var(--card-glow);
+}
+
+
+/* ธีมที่กำลังใช้งาน */
+.theme-card.selected {
+    border-color: var(--card-color);
+
+    box-shadow: 0 0 15px var(--card-glow);
+}
+
+
+/* ภาพตัวอย่างสี */
+.theme-preview {
+    position: relative;
+
+    height: 85px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 10px;
+
+    background: radial-gradient(
+        circle,
+        var(--card-glow),
+        var(--card-bg)
+    );
+
+    overflow: hidden;
+}
+
+
+/* ต้นไม้จำลอง */
+.preview-tree {
+    width: 65px;
+    height: 70px;
+
+    background: linear-gradient(
+        135deg,
+        var(--card-color),
+        var(--card-secondary)
+    );
+
+    clip-path: polygon(
+        50% 0%,
+        75% 35%,
+        65% 35%,
+        88% 65%,
+        75% 65%,
+        100% 95%,
+        0% 95%,
+        25% 65%,
+        12% 65%,
+        35% 35%,
+        25% 35%
+    );
+
+    opacity: 0.9;
+}
+
+
+/* ชื่อธีม */
+.theme-name {
+    display: block;
+
+    margin-top: 10px;
+
+    font-size: 11px;
+    text-align: center;
+}
+
+
+/* สัญลักษณ์เลือกแล้ว */
+.theme-check {
+    position: absolute;
+
+    top: 15px;
+    right: 15px;
+
+    width: 20px;
+    height: 20px;
+
+    display: none;
+    align-items: center;
+    justify-content: center;
+
+    background: var(--card-color);
+    color: #000;
+
+    border-radius: 50%;
+
+    font-size: 12px;
+}
+
+.theme-card.selected .theme-check {
+    display: flex;
+}
+
+
+/* รองรับมือถือ */
+@media (max-width: 600px) {
+
+    .theme-panel {
+        right: 12px;
+
+        width: calc(100vw - 24px);
+        max-width: none;
+
+        padding: 18px;
+    }
+
+}
+
+/* =========================================
+   CHRISTMAS SKY EVENTS
+   ========================================= */
+
+#skyEvents {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 20;
+}
+
+
+/* =========================================
+   SANTA EVENT
+   ========================================= */
+
+.santa-event {
+    position: absolute;
+    left: -350px;
+    top: 15%;
+
+    display: flex;
+    align-items: center;
+
+    background: none;
+    border: none;
+
+    font-size: 45px;
+    white-space: nowrap;
+
+    cursor: pointer;
+    pointer-events: auto;
+
+    filter: drop-shadow(0 0 15px #ffdb80);
+
+    animation: santaFly 14s linear forwards;
+}
+
+.santa-event:hover {
+    filter: drop-shadow(0 0 25px #ffffff);
+}
+
+.santa-trail {
+    width: 120px;
+    height: 3px;
+
+    background: linear-gradient(
+        90deg,
+        transparent,
+        #ffdb80
+    );
+
+    box-shadow: 0 0 15px #ffdb80;
+}
+
+@keyframes santaFly {
+
+    0% {
+        transform: translate(0, 0);
+    }
+
+    25% {
+        transform: translate(
+            calc(25vw + 100px),
+            -25px
+        );
+    }
+
+    50% {
+        transform: translate(
+            calc(50vw + 175px),
+            15px
+        );
+    }
+
+    75% {
+        transform: translate(
+            calc(75vw + 250px),
+            -20px
+        );
+    }
+
+    100% {
+        transform: translate(
+            calc(100vw + 400px),
+            0
+        );
+    }
+
+}
+
+
+/* =========================================
+   SHOOTING STARS
+   ========================================= */
+
+.shooting-star {
+    position: absolute;
+
+    width: 55px;
+    height: 55px;
+
+    background: transparent;
+    border: none;
+
+    pointer-events: auto;
+    cursor: pointer;
+
+    animation: shootingStar 4s linear forwards;
+}
+
+.shooting-star::before {
+    content: '';
+
+    position: absolute;
+    top: 50%;
+    right: 50%;
+
+    width: 150px;
+    height: 3px;
+
+    background: linear-gradient(
+        90deg,
+        transparent,
+        var(--theme-secondary, #ffe3a0)
+    );
+
+    transform: rotate(30deg);
+    transform-origin: right center;
+
+    box-shadow: 0 0 10px
+        var(--theme-secondary, #ffe3a0);
+}
+
+.shooting-star::after {
+    content: '✦';
+
+    position: absolute;
+    inset: 0;
+
+    display: grid;
+    place-items: center;
+
+    font-size: 25px;
+
+    color: white;
+
+    text-shadow:
+        0 0 10px white,
+        0 0 20px #ffe3a0,
+        0 0 35px #ffe3a0;
+}
+
+.shooting-star:hover::after {
+    font-size: 35px;
+}
+
+@keyframes shootingStar {
+
+    0% {
+        transform: translate(0, 0);
+        opacity: 0;
+    }
+
+    10% {
+        opacity: 1;
+    }
+
+    85% {
+        opacity: 1;
+    }
+
+    100% {
+        transform: translate(65vw, 38vw);
+        opacity: 0;
+    }
+
+}
+
+
+/* =========================================
+   CHRISTMAS COUNTDOWN
+   ========================================= */
+
+#count {
+    color: var(--theme-secondary, #ffe3a0);
+
+    font-variant-numeric: tabular-nums;
+
+    text-shadow:
+        0 0 10px var(--theme-primary, #53f6ad),
+        0 0 20px var(--theme-primary, #53f6ad);
+
+    transition: color 0.5s ease;
+}
+
+.christmas-day {
+    animation: christmasGlow 2s infinite;
+}
+
+@keyframes christmasGlow {
+
+    50% {
+        filter: brightness(1.6);
+    }
+
+}
+
+
+/* =========================================
+   STAR WISH MODAL
+   ========================================= */
+
+.star-wish-modal {
+    width: 420px;
+    max-width: calc(100vw - 60px);
+
+    padding: 35px;
+
+    color: white;
+    text-align: center;
+
+    background: rgba(8, 15, 28, 0.95);
+
+    backdrop-filter: blur(25px);
+
+    border: 1px solid
+        var(--theme-secondary, #ffe3a0);
+
+    border-radius: 24px;
+
+    box-shadow: 0 0 60px #ffe3a025;
+}
+
+.star-wish-modal::backdrop {
+    background: #00000088;
+    backdrop-filter: blur(5px);
+}
+
+.wish-star {
+    font-size: 65px;
+
+    color: var(--theme-secondary, #ffe3a0);
+
+    text-shadow: 0 0 30px currentColor;
+
+    animation: wishFloat 3s ease-in-out infinite;
+}
+
+@keyframes wishFloat {
+
+    50% {
+        transform: translateY(-10px);
+    }
+
+}
+
+.wish-label {
+    font-size: 10px;
+    letter-spacing: 3px;
+
+    color: var(--theme-secondary, #ffe3a0);
+}
+
+.star-wish-modal h2 {
+    font-size: 30px;
+    margin: 12px 0;
+}
+
+.star-wish-modal p {
+    color: #aebaca;
+    font-size: 13px;
+}
+
+#starWishInput {
+    width: 100%;
+    height: 120px;
+
+    padding: 15px;
+    margin: 15px 0;
+
+    box-sizing: border-box;
+
+    background: #ffffff08;
+    border: 1px solid #ffffff25;
+    border-radius: 12px;
+
+    color: white;
+    font: inherit;
+
+    resize: none;
+    outline: none;
+}
+
+#starWishInput:focus {
+    border-color:
+        var(--theme-secondary, #ffe3a0);
+}
+
+#sendStarWish {
+    width: 100%;
+
+    padding: 13px;
+
+    background: var(--theme-secondary, #ffe3a0);
+    color: #111;
+
+    border: none;
+    border-radius: 10px;
+
+    cursor: pointer;
+}
+
+#closeStarWish {
+    margin-top: 15px;
+
+    background: transparent;
+    color: #aaa;
+
+    border: none;
+    cursor: pointer;
+}
+
+
+/* =========================================
+   FIREWORK PARTICLES
+   ========================================= */
+
+.firework-particle {
+    position: absolute;
+
+    width: 5px;
+    height: 5px;
+
+    border-radius: 50%;
+
+    background: var(--firework-color);
+
+    box-shadow: 0 0 10px var(--firework-color);
+
+    pointer-events: none;
+
+    animation: fireworkBurst 1.5s ease-out forwards;
+}
+
+@keyframes fireworkBurst {
+
+    from {
+        transform: translate(0, 0);
+        opacity: 1;
+    }
+
+    to {
+        transform: translate(var(--dx), var(--dy));
+        opacity: 0;
+    }
+
+}
+
+.santa-event, .shooting-star { padding: 0; }
+.santa-event:hover, .shooting-star:hover, .gift:hover { background: transparent; }
+.santa-event { font-size: clamp(22px, 4vw, 45px); }
+/* แก้ไขปุ่มปิด Theme Panel */
+.close-theme {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+
+    padding: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    font-size: 24px;
+    line-height: 1;
+
+    border-radius: 50%;
+    border: 1px solid #ffffff20;
+
+    background: #ffffff08;
+    color: white;
+
+    cursor: pointer;
+    transition: 0.3s ease;
+}
+
+.close-theme:hover {
+    background: #ff475730;
+    border-color: #ff4757;
+    transform: rotate(90deg);
+}
+
+/* ปรับแต่ง Scrollbar */
+.theme-panel {
+    scrollbar-width: thin;
+    scrollbar-color: var(--theme-secondary) transparent;
+}
+
+.theme-panel::-webkit-scrollbar {
+    width: 4px;
+}
+
+.theme-panel::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.theme-panel::-webkit-scrollbar-thumb {
+    background: var(--theme-secondary);
+    border-radius: 10px;
+}
+
+/* ปรับขนาดการ์ดให้กะทัดรัดขึ้น */
+.theme-panel {
+    max-height: 90dvh;
+    padding: 20px;
+}
+
+.theme-preview {
+    height: 70px;
+}
+
+.preview-tree {
+    width: 55px;
+    height: 60px;
+}
+
+.theme-list {
+    gap: 10px;
+}
+
+.theme-description {
+    margin-bottom: 15px;
+}

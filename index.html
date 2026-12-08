@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="th">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Christmas Miracle</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body><canvas id="scene"></canvas>
+    <header><span>✦ CHRISTMAS MIRACLE</span><small>THE MAGIC OF CHRISTMAS · 2026</small></header>
+    <aside class="count"><small>UNTIL CHRISTMAS</small><strong id="count"></strong><small>DAY / HOUR / MIN / SEC</small>
+    </aside>
+    <aside class="collection"><small>GIFT COLLECTION</small><strong id="total">00</strong><small
+            id="timer"></small><button id="themes">เปลี่ยนธีม ◈</button></aside>
+    <main>
+        <p> A LITTLE MAGIC FOR EVERYONE </p>
+        <h1>Make a wish.</h1><button id="wish">✦ ขอพรกับดวงดาว</button>
+    </main>
+    <footer><button id="music">♫ เปิดเพลง</button><button id="full">⛶ เต็มหน้าจอ</button><button id="cinema">◉
+            Cinematic</button></footer>
+    <div id="gifts"></div>
+    <dialog id="modal"><small id="rarity"></small>
+        <h2 id="message"></h2>
+        <p id="detail"></p><button id="close">เก็บความสุขนี้ไว้ ✦</button>
+    </dialog>
+    <div id="toast"></div>
+
+<!-- ระบบเหตุการณ์บนท้องฟ้า -->
+<div id="skyEvents"></div>
+
+<!-- ระบบอธิษฐานจากดาวตก -->
+<dialog id="starWishModal" class="star-wish-modal">
+
+    <div class="wish-star">✦</div>
+
+    <span class="wish-label">
+        A LITTLE CHRISTMAS MAGIC
+    </span>
+
+    <h2>Make a Wish</h2>
+
+    <p>ดาวตกดวงนี้กำลังรอฟังคำอธิษฐานของคุณ</p>
+
+    <textarea
+        id="starWishInput"
+        maxlength="300"
+        placeholder="เขียนคำอธิษฐานของคุณที่นี่..."
+    ></textarea>
+
+    <button id="sendStarWish">
+        ✦ ส่งคำอธิษฐานสู่ดวงดาว
+    </button>
+
+    <button id="closeStarWish">
+        ปิด
+    </button>
+
+</dialog>
+
+    <script src="script.js" defer></script>
+
+<!-- Theme Selector -->
+<div id="themePanel" class="theme-panel">
+
+    <div class="theme-header">
+
+        <div>
+            <span class="theme-subtitle">
+                PERSONALIZE YOUR WORLD
+            </span>
+
+            <h2>Christmas Themes</h2>
+        </div>
+
+        <button id="closeTheme" class="close-theme">
+            &times;
+        </button>
+
+    </div>
+
+    <p class="theme-description">
+        เลือกบรรยากาศคริสต์มาสในแบบของคุณ
+    </p>
+
+    <div id="themeList" class="theme-list"></div>
+
+</div>
+
+</body>
+
+</html>
