@@ -1815,13 +1815,7 @@ function spawnSanta() {
     santa.className = 'santa-event';
     santa.setAttribute('aria-label', 'รับของขวัญจากซานต้า');
     santa.style.top = randomRange(8, 25) + '%';
-    santa.innerHTML = `
-    <span class="santa-trail"></span>
-    <span>🎅🛷</span>
-    <span style="display: inline-block; transform: scaleX(-1);">
-        🦌🦌🦌
-    </span>
-`;
+    santa.innerHTML = '<span class="santa-trail"></span><span>🎅🛬🛬🛬</span>';
     skyEvents.append(santa);
     function removeSanta() {
         if (!santa.isConnected) return;
