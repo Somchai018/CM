@@ -1454,7 +1454,8 @@ dialog::backdrop {
     position: absolute;
     inset: 62% 0 0;
     background:
-        repeating-linear-gradient(90deg, #ffffff10 0 42px, transparent 42px 84px),
+        repeating-linear-gradient(180deg, #ffffff10 0 2px, transparent 2px 48px)
+            0 var(--track-offset, 0px) / 100% 48px,
         linear-gradient(180deg, #ffffff12, #0004);
 }
 
@@ -1479,8 +1480,7 @@ dialog::backdrop {
     bottom: 12px;
     width: 92px;
     height: 112px;
-    transform: translateX(-50%);
-    transition: left 140ms ease, bottom 180ms ease, transform 140ms ease;
+    transform: translate3d(-50%, calc(-1 * var(--jump-height, 0px)), 0);
 }
 
 .heist-santa img {
@@ -1492,16 +1492,6 @@ dialog::backdrop {
     filter: drop-shadow(0 8px 8px #0008);
 }
 
-.heist-santa.jump {
-    bottom: 118px;
-    transition: bottom 220ms ease;
-}
-
-.heist-santa.slide {
-    transform: translateX(-50%) scaleX(1.15) scaleY(.68);
-    transform-origin: bottom;
-}
-
 .heist-santa.hit {
     filter: grayscale(.5);
 }
@@ -1509,10 +1499,10 @@ dialog::backdrop {
 .heist-object {
     position: absolute;
     z-index: 4;
-    top: -70px;
+    top: 0;
     width: 58px;
     height: 58px;
-    transform: translateX(-50%);
+    transform: translate3d(-50%, -70px, 0);
     display: grid;
     place-items: center;
     font-size: 38px;
@@ -1524,8 +1514,6 @@ dialog::backdrop {
 }
 
 .heist-object.guard {
-    width: 72px;
-    height: 72px;
     font-size: 43px;
 }
 
@@ -1781,7 +1769,25 @@ dialog::backdrop {
         height: 84px;
     }
 
-    .heist-santa.jump {
-        bottom: 76px;
+}
+
+.heist-track::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: 54px;
+    border-top: 1px dashed #ffe3a070;
+}
+
+.heist-object.heist-feedback {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #fff0ae;
+    text-shadow: 0 2px 5px #001013;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .heist-board::before {
+        background-position: 0 0;
     }
 }

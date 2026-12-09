@@ -2358,16 +2358,26 @@ let heistLane = 1;
 let heistScore = 0;
 let heistCombo = 1;
 let heistLives = 3;
-let heistEndsAt = 0;
+const heistDuration = 45;
+const heistAnimations = {
+    Idle: { count: 16, duration: 1.6 },
+    Run: { count: 11, duration: 0.72 },
+    Jump: { count: 16, duration: 0.7 },
+    Slide: { count: 11, duration: 0.65 },
+    Dead: { count: 17, duration: 0.8 }
+};
+const heistSprite = heistSanta.querySelector('img');
+const heistTimeEl = $('heistTimer');
+let heistFrames;
+let heistElapsed = 0;
+let heistNextSpawn = 0;
 let heistFrameId = null;
-let heistSpawnTimer = null;
 let heistPreviousFrame = null;
-let heistHitTimer = null;
+let heistHitUntil = 0;
 let heistSwipeStart = null;
-let heistAction = 'run';
-let heistActionTimer = null;
-let heistRunTimer = null;
-let heistIdleTimer = null;
+let heistAction = 'Run';
+let heistActionStart = 0;
+let heistPosition = 1;
 let heistObjects = [];
 let heistBest = 0;
 
@@ -2377,73 +2387,65 @@ try {
     console.warn('ไม่สามารถโหลดคะแนน Santa Heist ได้', error);
 }
 
-function setHeistSprite(folder, frame, count) {
-    if (!heistSanta) return;
-    const safeFrame = ((frame - 1) % count) + 1;
-    const img = heistSanta.querySelector('img');
-    if (img) img.src = `santasprites/png/${folder} (${safeFrame}).png`;
+function loadHeistSprites() {
+    if (!heistFrames) {
+        heistFrames = Object.fromEntries(Object.entries(heistAnimations).map(([name, { count }]) => [
+            name,
+            Array.from({ length: count }, (_, index) => {
+                const frame = new Image();
+                frame.src = `santasprites/png/${name} (${index + 1}).png`;
+                frame.decode().catch(() => {});
+                return frame;
+            })
+        ]));
+    }
+}
+
+function setHeistSprite(name, seconds, loop = false) {
+    const { count, duration } = heistAnimations[name];
+    const progress = loop ? (seconds % duration) / duration : Math.min(1, seconds / duration);
+    const frame = heistFrames[name][Math.min(count - 1, Math.floor(progress * count))];
+    if (frame.complete && frame.naturalWidth && heistSprite.src !== frame.src) {
+        heistSprite.src = frame.src;
+    }
 }
 
 function moveHeistLane(direction) {
     if (!heistRunning) return;
     heistLane = Math.max(0, Math.min(2, heistLane + direction));
-    heistSanta.style.left = `${16.666 + heistLane * 33.333}%`;
 }
 
 function setHeistAction(action) {
     if (!heistRunning) return;
-    clearTimeout(heistActionTimer);
-    heistAction = action;
-    heistSanta.classList.remove('jump', 'slide');
+    const animation = action === 'jump' ? 'Jump' : 'Slide';
+    if (heistAction === animation) return;
 
-    if (action === 'jump') {
-        heistSanta.classList.add('jump');
-        setHeistSprite('Jump', 4, 16);
-    } else if (action === 'slide') {
-        heistSanta.classList.add('slide');
-        setHeistSprite('Slide', 4, 11);
-    } else {
-        setHeistSprite('Run', 4, 11);
-    }
-
-    heistActionTimer = setTimeout(() => {
-        heistAction = 'run';
-        heistSanta.classList.remove('jump', 'slide');
-        setHeistSprite('Run', 4, 11);
-    }, action === 'run' ? 0 : 650);
-}
-
-function clearHeistObjects() {
-    heistObjects.forEach(object => object.el.remove());
-    heistObjects = [];
+    heistAction = animation;
+    heistActionStart = heistElapsed;
+    heistSanta.classList.toggle('jump', animation === 'Jump');
+    heistSanta.classList.toggle('slide', animation === 'Slide');
 }
 
 function stopHeistGame() {
     heistRunning = false;
-    clearInterval(heistSpawnTimer);
-    clearTimeout(heistHitTimer);
     heistSwipeStart = null;
     heistPreviousFrame = null;
-    heistAction = 'run';
-    clearTimeout(heistActionTimer);
-    clearInterval(heistRunTimer);
-    clearInterval(heistIdleTimer);
     cancelAnimationFrame(heistFrameId);
     heistFrameId = null;
-    clearHeistObjects();
+    for (const object of heistObjects) object.el.remove();
+    heistObjects = [];
 }
 
 function spawnHeistObject() {
     if (!heistRunning) return;
 
-    const secondsLeft = (heistEndsAt - Date.now()) / 1000;
     const roll = rand();
     let kind = 'gift';
     let icon = '🎁';
-    if (secondsLeft < 40 && roll < 0.18) {
+    if (heistElapsed >= 5 && roll < 0.18) {
         kind = 'coal';
         icon = '🪨';
-    } else if (secondsLeft < 40 && roll < 0.31) {
+    } else if (heistElapsed >= 5 && roll < 0.31) {
         kind = 'guard';
         icon = '🚓';
     } else if (roll > 0.82) {
@@ -2462,7 +2464,8 @@ function spawnHeistObject() {
         lane,
         kind,
         y: -70,
-        speed: 175 + Math.max(0, 45 - secondsLeft) * 2 + rand() * 35
+        passed: false,
+        speed: 175 + heistElapsed * 2 + rand() * 35
     });
 }
 
@@ -2485,7 +2488,6 @@ function finishHeistGame() {
     persist();
     collectAlbumItem('sled');
     completeMission('santa');
-    setHeistSprite('Dead', 8, 17);
 
     heistModal.close();
     burstTarget = 1;
@@ -2504,94 +2506,120 @@ function finishHeistGame() {
 }
 
 function heistLoop(now) {
-    if (!heistRunning) return;
+    const delta = heistPreviousFrame === null ? 0 : Math.min(0.05, (now - heistPreviousFrame) / 1000);
+    heistPreviousFrame = now;
+    heistFrameId = requestAnimationFrame(heistLoop);
 
-    const boardHeight = heistBoard.clientHeight;
-    const remaining = Math.max(0, Math.ceil((heistEndsAt - Date.now()) / 1000));
-    $('heistTimer').textContent = String(remaining);
-    if (remaining <= 0) {
+    if (!heistRunning) {
+        setHeistSprite('Idle', now / 1000, true);
+        return;
+    }
+
+    heistElapsed += delta;
+    const remaining = Math.max(0, Math.ceil(heistDuration - heistElapsed));
+    if (heistTimeEl.textContent !== String(remaining)) heistTimeEl.textContent = remaining;
+    if (!remaining) {
         finishHeistGame();
         return;
     }
 
-    const delta = heistPreviousFrame === null ? 0 : Math.min(0.05, (now - heistPreviousFrame) / 1000);
-    heistPreviousFrame = now;
+    const actionTime = heistElapsed - heistActionStart;
+    if (heistAction !== 'Run' && actionTime >= heistAnimations[heistAction].duration) {
+        heistAction = 'Run';
+        heistSanta.classList.remove('jump', 'slide');
+    }
+    const jumping = heistAction === 'Jump';
+    const jump = jumping ? Math.sin(Math.PI * actionTime / heistAnimations.Jump.duration) : 0;
+    heistPosition += (heistLane - heistPosition) * (1 - Math.exp(-delta * 26));
+    heistSanta.style.left = `${(heistPosition + 0.5) * 100 / 3}%`;
+    heistSanta.style.setProperty('--jump-height', `${78 * jump}px`);
+    heistBoard.style.setProperty('--track-offset', `${(heistElapsed * 170) % 48}px`);
+    const recovering = heistElapsed < heistHitUntil;
+    heistSanta.classList.toggle('hit', recovering);
+    if (recovering) {
+        setHeistSprite('Dead', heistElapsed - (heistHitUntil - 0.85));
+    } else {
+        const running = heistAction === 'Run';
+        setHeistSprite(heistAction, running ? heistElapsed : actionTime, running);
+    }
+
+    if (heistElapsed >= heistNextSpawn) {
+        spawnHeistObject();
+        heistNextSpawn += Math.max(0.55, 0.82 - heistElapsed * 0.006);
+    }
+
+    const boardHeight = heistBoard.clientHeight;
+    const scoringLine = boardHeight - 55;
     for (let i = heistObjects.length - 1; i >= 0; i--) {
         const object = heistObjects[i];
         object.y += object.speed * delta;
-        object.el.style.top = `${object.y}px`;
+        object.el.style.transform = `translate3d(-50%, ${object.y}px, 0)`;
 
-        const collisionY = object.y > boardHeight - 145 && object.y < boardHeight - 35;
-        if (collisionY && object.lane === heistLane) {
-            let avoided = false;
-            if (object.kind === 'coal') avoided = heistAction === 'jump';
-            if (object.kind === 'guard') avoided = heistAction === 'slide';
-
-            if (avoided) {
-                heistScore += 15 * heistCombo;
-                heistCombo = Math.min(5, heistCombo + 1);
-            } else if (object.kind === 'gift' || object.kind === 'star') {
-                heistScore += (object.kind === 'star' ? 35 : 10) * heistCombo;
-                heistCombo = Math.min(5, heistCombo + 1);
-                collectAlbumItem(object.kind === 'star' ? 'star' : 'gift');
-            } else {
-                heistLives--;
-                $('heistLives').textContent = String(heistLives);
-                heistCombo = 1;
-                heistSanta.classList.add('hit');
-                setHeistSprite('Dead', 5, 17);
-                clearTimeout(heistHitTimer);
-                heistHitTimer = setTimeout(() => heistSanta.classList.remove('hit'), 260);
+        if (!object.passed && object.y + 29 >= scoringLine) {
+            object.passed = true;
+            if (Math.abs(object.lane - heistPosition) < 0.5) {
+                const collectible = object.kind === 'gift' || object.kind === 'star';
+                const dodged = object.kind === 'coal' ? jump >= 0.3 : heistAction === 'Slide';
+                let feedback;
+                if (collectible || dodged) {
+                    const points = (collectible ? (object.kind === 'star' ? 35 : 10) : 15) * heistCombo;
+                    heistScore += points;
+                    heistCombo = Math.min(5, heistCombo + 1);
+                    if (collectible) collectAlbumItem(object.kind);
+                    feedback = `+${points}`;
+                } else if (heistElapsed >= heistHitUntil) {
+                    heistLives--;
+                    heistCombo = 1;
+                    heistHitUntil = heistElapsed + 0.85;
+                    feedback = '−1 ♥';
+                }
+                if (feedback) {
+                    object.el.classList.add('heist-feedback');
+                    object.el.textContent = feedback;
+                    $('heistScore').textContent = heistScore;
+                    $('heistCombo').textContent = `x${heistCombo}`;
+                    $('heistLives').textContent = heistLives;
+                }
+                if (!heistLives) {
+                    finishHeistGame();
+                    return;
+                }
             }
-
-            $('heistScore').textContent = String(heistScore);
-            $('heistCombo').textContent = `x${heistCombo}`;
-            object.el.remove();
-            heistObjects.splice(i, 1);
-
-            if (heistLives <= 0) {
-                finishHeistGame();
-                return;
-            }
-        } else if (object.y > boardHeight + 80) {
+        }
+        if (object.y > boardHeight + 12) {
             object.el.remove();
             heistObjects.splice(i, 1);
         }
     }
-
-    heistFrameId = requestAnimationFrame(heistLoop);
 }
 
-function startHeistGame() {
+function resetHeistBoard() {
     stopHeistGame();
-    clearInterval(heistIdleTimer);
-    heistRunning = true;
-    heistGuide.hidden = true;
-    heistStartButton.textContent = 'เริ่มรอบใหม่';
-    heistLane = 1;
+    heistElapsed = 0;
+    heistNextSpawn = 0.35;
+    heistHitUntil = 0;
+    heistLane = heistPosition = 1;
+    heistAction = 'Run';
     heistScore = 0;
     heistCombo = 1;
     heistLives = 3;
-    heistEndsAt = Date.now() + 45000;
     heistSanta.style.left = '50%';
+    heistSanta.style.setProperty('--jump-height', '0px');
+    heistBoard.style.setProperty('--track-offset', '0px');
     heistSanta.classList.remove('jump', 'slide', 'hit');
     $('heistScore').textContent = '0';
     $('heistCombo').textContent = 'x1';
-    $('heistTimer').textContent = '45';
-    $('heistLives').textContent = String(heistLives);
-    heistBoard.focus();
-    setHeistSprite('Run', 1, 11);
+    heistTimeEl.textContent = heistDuration;
+    $('heistLives').textContent = heistLives;
+}
 
-    clearInterval(heistSpawnTimer);
-    heistSpawnTimer = setInterval(spawnHeistObject, 650);
-    let runFrame = 1;
-    clearInterval(heistRunTimer);
-    heistRunTimer = setInterval(() => {
-        if (heistRunning && heistAction === 'run') {
-            runFrame = runFrame >= 11 ? 1 : runFrame + 1;
-            setHeistSprite('Run', runFrame, 11);
-        }
-    }, 90);
+function startHeistGame() {
+    resetHeistBoard();
+    heistRunning = true;
+    heistGuide.hidden = true;
+    heistStartButton.textContent = 'เริ่มรอบใหม่';
+    heistBoard.focus();
+    setHeistSprite('Run', 0);
     heistFrameId = requestAnimationFrame(heistLoop);
 }
 
@@ -2599,25 +2627,13 @@ function openHeistGame() {
     closeThemePanel();
     if ($('modal').open) $('modal').close();
     if (heistModal.open) return;
-    clearHeistObjects();
-    heistSanta.classList.remove('jump', 'slide', 'hit');
-    heistSanta.style.left = '50%';
-    $('heistScore').textContent = '0';
-    $('heistCombo').textContent = 'x1';
-    $('heistTimer').textContent = '45';
-    $('heistLives').textContent = '3';
-    setHeistSprite('Idle', 1, 16);
-    let idleFrame = 1;
-    clearInterval(heistIdleTimer);
-    heistIdleTimer = setInterval(() => {
-        if (!heistModal.open || heistRunning) return;
-        idleFrame = idleFrame >= 16 ? 1 : idleFrame + 1;
-        setHeistSprite('Idle', idleFrame, 16);
-    }, 100);
+    loadHeistSprites();
+    resetHeistBoard();
     heistGuide.hidden = false;
     heistStartButton.textContent = 'เริ่มเล่น';
     heistModal.showModal();
     heistStartButton.focus();
+    heistFrameId = requestAnimationFrame(heistLoop);
 }
 
 $('santaHeist').onclick = () => {
