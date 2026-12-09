@@ -27,6 +27,7 @@
         <button id="collectionAlbum">◈ สมุดสะสม</button>
         <button id="decorate">❖ แต่งต้นไม้</button>
         <button id="shareWorld">☄ โลกเพื่อน</button>
+        <button id="santaHeist">🎅 ขโมยของ</button>
     </footer>
     <div id="gifts"></div>
     <dialog id="modal"><small id="rarity"></small>
@@ -110,6 +111,37 @@
     </div>
     <div id="memoryBoard" class="memory-board" aria-label="กระดานจับคู่คริสต์มาส"></div>
     <button id="startMemory" type="button" class="memory-start">เริ่มเกมใหม่ ✦</button>
+</dialog>
+
+<dialog id="heistModal" class="heist-modal">
+    <div class="heist-header">
+        <div>
+            <span class="heist-kicker">SANTA HEIST 45 SECONDS</span>
+            <h2>ขโมยของขวัญจากป้อมคริสต์มาส</h2>
+        </div>
+        <button id="closeHeist" type="button" aria-label="ปิดเกมขโมยของ">&times;</button>
+    </div>
+    <div class="heist-stats">
+        <span>คะแนน <strong id="heistScore">0</strong></span>
+        <span>Combo <strong id="heistCombo">x1</strong></span>
+        <span>เวลา <strong id="heistTimer">45</strong>s</span>
+    </div>
+    <div id="heistBoard" class="heist-board" aria-label="สนามขโมยของขวัญ">
+        <div class="heist-track">
+            <span></span><span></span><span></span>
+        </div>
+        <div id="heistSanta" class="heist-santa">
+            <img src="santasprites/png/Idle (1).png" alt="ซานต้า">
+        </div>
+    </div>
+    <div class="heist-controls">
+        <button id="heistLeft" type="button" aria-label="เลื่อนซ้าย">←</button>
+        <button id="heistJump" type="button" aria-label="กระโดด">▲ กระโดด</button>
+        <button id="heistSlide" type="button" aria-label="สไลด์">▼ สไลด์</button>
+        <button id="heistRight" type="button" aria-label="เลื่อนขวา">→</button>
+    </div>
+    <p class="heist-key-hint">คีย์บอร์ด: A/D หรือ ←/→ เลน · W/↑/Space กระโดด · S/↓ สไลด์</p>
+    <button id="startHeist" type="button" class="heist-start">เริ่มแผนปล้นของขวัญ ✦</button>
 </dialog>
 
 <dialog id="missionModal" class="feature-modal mission-modal">

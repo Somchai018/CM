@@ -2057,12 +2057,22 @@ function spawnSanta() {
     santa.style.top = randomRange(8, 25) + '%';
     santa.innerHTML = santa.innerHTML = `
     <span class="santa-trail"></span>
-    <span>🎅🛷</span>
-    <span style="display: inline-block; transform: scaleX(-1);">
-        🦌🦌🦌
-    </span>
+    <img class="santa-fly-sprite" src="santasprites/png/Walk (1).png" alt="">
+    <span class="santa-sled" aria-hidden="true">🛷</span>
 `;
     skyEvents.append(santa);
+    let flyFrame = 1;
+    const flyTimer = setInterval(() => {
+        if (!santa.isConnected) {
+            clearInterval(flyTimer);
+            return;
+        }
+        flyFrame = flyFrame >= 13 ? 1 : flyFrame + 1;
+        const flySprite = santa.querySelector('.santa-fly-sprite');
+        if (flySprite) {
+            flySprite.src = `santasprites/png/Walk (${flyFrame}).png`;
+        }
+    }, 110);
     function removeSanta() {
         if (!santa.isConnected) return;
         santa.remove();
@@ -2073,7 +2083,7 @@ function spawnSanta() {
         createFirework(rect.x + rect.width / 2, rect.y + rect.height / 2);
         burstTarget = Math.max(burstTarget, 0.7);
         removeSanta();
-        openSantaGame();
+        openHeistGame();
     };
     setTimeout(removeSanta, 14100);
 }
@@ -2302,6 +2312,322 @@ santaGameModal.addEventListener('cancel', event => {
     stopSantaGame();
     santaGameModal.close();
 });
+
+// ==============================================
+// เกม Santa Heist ขโมยของขวัญ
+// ==============================================
+
+const heistModal = $('heistModal');
+const heistBoard = $('heistBoard');
+const heistSanta = $('heistSanta');
+let heistRunning = false;
+let heistPaused = false;
+let heistLane = 1;
+let heistScore = 0;
+let heistCombo = 1;
+let heistLives = 3;
+let heistEndsAt = 0;
+let heistFrameId = null;
+let heistSpawnTimer = null;
+let heistClockTimer = null;
+let heistAction = 'run';
+let heistActionTimer = null;
+let heistRunTimer = null;
+let heistIdleTimer = null;
+let heistObjects = [];
+let heistBest = 0;
+
+try {
+    heistBest = Number(localStorage.getItem('christmas-heist-best') || 0) || 0;
+} catch (error) {
+    console.warn('ไม่สามารถโหลดคะแนน Santa Heist ได้', error);
+}
+
+function setHeistSprite(folder, frame, count) {
+    if (!heistSanta) return;
+    const safeFrame = ((frame - 1) % count) + 1;
+    const img = heistSanta.querySelector('img');
+    if (img) img.src = `santasprites/png/${folder} (${safeFrame}).png`;
+}
+
+function moveHeistLane(direction) {
+    if (!heistRunning) return;
+    heistLane = Math.max(0, Math.min(2, heistLane + direction));
+    heistSanta.style.left = `${16.666 + heistLane * 33.333}%`;
+}
+
+function setHeistAction(action) {
+    if (!heistRunning) return;
+    clearTimeout(heistActionTimer);
+    heistAction = action;
+    heistSanta.classList.remove('jump', 'slide');
+
+    if (action === 'jump') {
+        heistSanta.classList.add('jump');
+        setHeistSprite('Jump', 4, 16);
+    } else if (action === 'slide') {
+        heistSanta.classList.add('slide');
+        setHeistSprite('Slide', 4, 11);
+    } else {
+        setHeistSprite('Run', 4, 11);
+    }
+
+    heistActionTimer = setTimeout(() => {
+        heistAction = 'run';
+        heistSanta.classList.remove('jump', 'slide');
+        setHeistSprite('Run', 4, 11);
+    }, action === 'run' ? 0 : 650);
+}
+
+function clearHeistObjects() {
+    heistObjects.forEach(object => object.el.remove());
+    heistObjects = [];
+}
+
+function stopHeistGame() {
+    heistRunning = false;
+    heistPaused = true;
+    clearInterval(heistSpawnTimer);
+    clearInterval(heistClockTimer);
+    clearTimeout(heistActionTimer);
+    clearInterval(heistRunTimer);
+    clearInterval(heistIdleTimer);
+    cancelAnimationFrame(heistFrameId);
+    heistFrameId = null;
+    clearHeistObjects();
+}
+
+function spawnHeistObject() {
+    if (!heistRunning) return;
+
+    const roll = rand();
+    let kind = 'gift';
+    let icon = '🎁';
+    if (roll < 0.18) {
+        kind = 'coal';
+        icon = '🪨';
+    } else if (roll < 0.31) {
+        kind = 'guard';
+        icon = '🚓';
+    } else if (roll > 0.82) {
+        kind = 'star';
+        icon = '⭐';
+    }
+
+    const el = document.createElement('div');
+    el.className = `heist-object ${kind}`;
+    el.textContent = icon;
+    const lane = Math.floor(rand() * 3);
+    el.style.left = `${16.666 + lane * 33.333}%`;
+    heistBoard.appendChild(el);
+    heistObjects.push({
+        el,
+        lane,
+        kind,
+        y: -70,
+        speed: 210 + rand() * 70
+    });
+}
+
+function finishHeistGame() {
+    if (!heistRunning) return;
+    heistRunning = false;
+    stopHeistGame();
+    heistPaused = false;
+
+    if (heistScore > heistBest) {
+        heistBest = heistScore;
+        try {
+            localStorage.setItem('christmas-heist-best', String(heistBest));
+        } catch (error) {
+            console.warn('ไม่สามารถบันทึกคะแนน Santa Heist ได้', error);
+        }
+    }
+
+    const reward = heistScore >= 500 ? 5 : heistScore >= 300 ? 3 : heistScore >= 150 ? 2 : 1;
+    save.total += reward;
+    persist();
+    collectAlbumItem('sled');
+    completeMission('santa');
+    setHeistSprite('Dead', 8, 17);
+
+    heistModal.close();
+    burstTarget = 1;
+    for (let i = 0; i < 8; i++) {
+        setTimeout(() => createFirework(
+            randomRange(W * 0.25, W * 0.75),
+            randomRange(H * 0.12, H * 0.55)
+        ), i * 160);
+    }
+    show(
+        reward >= 5 ? 'LEGENDARY' : reward >= 3 ? 'EPIC' : 'RARE',
+        'Santa Heist complete!',
+        `คะแนน ${heistScore} · สถิติ ${heistBest} · ได้รับ ${reward} กล่อง`
+    );
+}
+
+function heistLoop() {
+    if (!heistRunning) return;
+
+    const boardHeight = heistBoard.clientHeight;
+    const remaining = Math.max(0, Math.ceil((heistEndsAt - Date.now()) / 1000));
+    $('heistTimer').textContent = String(remaining);
+    if (remaining <= 0) {
+        finishHeistGame();
+        return;
+    }
+
+    const delta = 1 / 60;
+    for (let i = heistObjects.length - 1; i >= 0; i--) {
+        const object = heistObjects[i];
+        object.y += object.speed * delta;
+        object.el.style.top = `${object.y}px`;
+
+        const collisionY = object.y > boardHeight - 145 && object.y < boardHeight - 35;
+        if (collisionY && object.lane === heistLane) {
+            let avoided = false;
+            if (object.kind === 'coal') avoided = heistAction === 'jump';
+            if (object.kind === 'guard') avoided = heistAction === 'slide';
+
+            if (avoided) {
+                heistScore += 15 * heistCombo;
+                heistCombo = Math.min(5, heistCombo + 1);
+            } else if (object.kind === 'gift' || object.kind === 'star') {
+                heistScore += (object.kind === 'star' ? 35 : 10) * heistCombo;
+                heistCombo = Math.min(5, heistCombo + 1);
+                collectAlbumItem(object.kind === 'star' ? 'star' : 'gift');
+            } else {
+                heistLives--;
+                heistCombo = 1;
+                heistSanta.classList.add('hit');
+                setHeistSprite('Dead', 5, 17);
+                setTimeout(() => heistSanta.classList.remove('hit'), 260);
+                setTimeout(() => setHeistSprite('Run', 3, 11), 360);
+            }
+
+            $('heistScore').textContent = String(heistScore);
+            $('heistCombo').textContent = `x${heistCombo}`;
+            object.el.remove();
+            heistObjects.splice(i, 1);
+
+            if (heistLives <= 0) {
+                finishHeistGame();
+                return;
+            }
+        } else if (object.y > boardHeight + 80) {
+            object.el.remove();
+            heistObjects.splice(i, 1);
+        }
+    }
+
+    heistFrameId = requestAnimationFrame(heistLoop);
+}
+
+function startHeistGame() {
+    stopHeistGame();
+    clearInterval(heistIdleTimer);
+    heistRunning = true;
+    heistPaused = false;
+    heistLane = 1;
+    heistScore = 0;
+    heistCombo = 1;
+    heistLives = 3;
+    heistEndsAt = Date.now() + 45000;
+    heistSanta.style.left = '50%';
+    heistSanta.classList.remove('jump', 'slide', 'hit');
+    $('heistScore').textContent = '0';
+    $('heistCombo').textContent = 'x1';
+    $('heistTimer').textContent = '45';
+    setHeistSprite('Run', 1, 11);
+
+    clearInterval(heistSpawnTimer);
+    heistSpawnTimer = setInterval(spawnHeistObject, 650);
+    let runFrame = 1;
+    clearInterval(heistRunTimer);
+    heistRunTimer = setInterval(() => {
+        if (heistRunning && heistAction === 'run') {
+            runFrame = runFrame >= 11 ? 1 : runFrame + 1;
+            setHeistSprite('Run', runFrame, 11);
+        }
+    }, 90);
+    heistFrameId = requestAnimationFrame(heistLoop);
+}
+
+function openHeistGame() {
+    closeThemePanel();
+    if ($('modal').open) $('modal').close();
+    if (heistModal.open) return;
+    clearHeistObjects();
+    heistSanta.classList.remove('jump', 'slide', 'hit');
+    setHeistSprite('Idle', 1, 16);
+    let idleFrame = 1;
+    clearInterval(heistIdleTimer);
+    heistIdleTimer = setInterval(() => {
+        if (!heistModal.open || heistRunning) return;
+        idleFrame = idleFrame >= 16 ? 1 : idleFrame + 1;
+        setHeistSprite('Idle', idleFrame, 16);
+    }, 100);
+    heistModal.showModal();
+}
+
+$('santaHeist').onclick = openHeistGame;
+$('startHeist').onclick = startHeistGame;
+$('closeHeist').onclick = () => {
+    stopHeistGame();
+    heistModal.close();
+};
+heistModal.addEventListener('cancel', event => {
+    event.preventDefault();
+    stopHeistGame();
+    heistModal.close();
+});
+$('heistLeft').onclick = () => moveHeistLane(-1);
+$('heistRight').onclick = () => moveHeistLane(1);
+$('heistJump').onclick = () => setHeistAction('jump');
+$('heistSlide').onclick = () => setHeistAction('slide');
+
+let heistSwipeStart = null;
+heistBoard.addEventListener('pointerdown', event => {
+    heistSwipeStart = { x: event.clientX, y: event.clientY };
+});
+heistBoard.addEventListener('pointerup', event => {
+    if (!heistSwipeStart || !heistRunning) return;
+    const dx = event.clientX - heistSwipeStart.x;
+    const dy = event.clientY - heistSwipeStart.y;
+    heistSwipeStart = null;
+
+    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 24) {
+        moveHeistLane(dx > 0 ? 1 : -1);
+    } else if (Math.abs(dy) > 24) {
+        setHeistAction(dy < 0 ? 'jump' : 'slide');
+    }
+});
+heistBoard.addEventListener('pointercancel', () => {
+    heistSwipeStart = null;
+});
+
+document.addEventListener('keydown', event => {
+    if (!heistRunning || !heistModal.open) return;
+    const key = event.key.toLowerCase();
+    if (key === 'arrowleft' || key === 'a') {
+        event.preventDefault();
+        moveHeistLane(-1);
+    }
+    if (key === 'arrowright' || key === 'd') {
+        event.preventDefault();
+        moveHeistLane(1);
+    }
+    if (key === 'arrowup' || key === 'w' || key === ' ') {
+        event.preventDefault();
+        setHeistAction('jump');
+    }
+    if (key === 'arrowdown' || key === 's') {
+        event.preventDefault();
+        setHeistAction('slide');
+    }
+});
+
+window.testHeist = openHeistGame;
 
 // ==============================================
 // เกมจับคู่คริสต์มาส
