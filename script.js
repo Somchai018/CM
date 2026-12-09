@@ -21,6 +21,7 @@ let W, H, dpr;
 let angle = 0;
 let zoom = 1;
 let burst = 0;
+let burstTarget = 0;
 
 let drag = false;
 let lastX = 0;
@@ -165,6 +166,215 @@ function persist() {
 persist();
 
 
+// ==============================================
+// ภารกิจรายวันและรางวัลต่อเนื่อง
+// ==============================================
+
+let dailyState = {
+    date: '',
+    streak: 0,
+    progress: 0,
+    completed: false
+};
+
+try {
+    dailyState = Object.assign(
+        dailyState,
+        JSON.parse(localStorage.getItem('christmas-daily') || '{}')
+    );
+} catch (error) {
+    console.warn('ไม่สามารถโหลดภารกิจรายวันได้', error);
+}
+
+function updateDailyStatus(giftOpened = false) {
+    const today = new Date().toISOString().slice(0, 10);
+
+    if (dailyState.date !== today) {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayKey = yesterday.toISOString().slice(0, 10);
+
+        dailyState.streak =
+            dailyState.date === yesterdayKey ?
+                dailyState.streak :
+                0;
+        dailyState.date = today;
+        dailyState.progress = 0;
+        dailyState.completed = false;
+    }
+
+    if (giftOpened) {
+        dailyState.progress = Math.min(3, dailyState.progress + 1);
+        if (dailyState.progress === 3 && !dailyState.completed) {
+            dailyState.completed = true;
+            dailyState.streak++;
+        }
+    }
+
+    try {
+        localStorage.setItem('christmas-daily', JSON.stringify(dailyState));
+    } catch (error) {
+        console.warn('ไม่สามารถบันทึกภารกิจรายวันได้', error);
+    }
+
+    const status = $('dailyStatus');
+    if (status) {
+        status.textContent =
+            `DAY ${Math.max(1, dailyState.streak)} · ${dailyState.progress}/3`;
+    }
+}
+
+updateDailyStatus();
+
+// ==============================================
+// ภารกิจรายวัน, สมุดสะสม และระบบแต่งต้นไม้
+// ==============================================
+
+const albumCatalog = [
+    { id: 'star', name: 'Golden Star', icon: '⭐', rarity: 'RARE', points: 20 },
+    { id: 'bell', name: 'Silver Bell', icon: '🔔', rarity: 'COMMON', points: 10 },
+    { id: 'gift', name: 'Magic Gift', icon: '🎁', rarity: 'RARE', points: 20 },
+    { id: 'reindeer', name: 'Tiny Reindeer', icon: '🦌', rarity: 'EPIC', points: 35 },
+    { id: 'snowman', name: 'Snow Friend', icon: '⛄', rarity: 'COMMON', points: 10 },
+    { id: 'candy', name: 'Candy Cane', icon: '🍬', rarity: 'RARE', points: 20 },
+    { id: 'santa', name: 'Santa Key', icon: '🎅', rarity: 'LEGENDARY', points: 50 },
+    { id: 'sled', name: 'Flying Sled', icon: '🛷', rarity: 'EPIC', points: 35 },
+    { id: 'sock', name: 'Warm Sock', icon: '🧦', rarity: 'COMMON', points: 10 },
+    { id: 'snowflake', name: 'Crystal Snow', icon: '❄️', rarity: 'EPIC', points: 35 },
+    { id: 'pine', name: 'Little Pine', icon: '🌲', rarity: 'RARE', points: 20 },
+    { id: 'rainbow', name: 'Rainbow Spark', icon: '🌈', rarity: 'SECRET', points: 100 }
+];
+
+let albumState = { owned: ['bell', 'snowman', 'sock'], points: 30 };
+let missionState = {
+    date: '',
+    streak: 0,
+    rewardClaimed: false,
+    progress: { gift: 0, memory: 0, santa: 0, wish: 0 }
+};
+let decorationState = { topper: 'star', ornament: 'red' };
+
+try {
+    const storedAlbum = JSON.parse(localStorage.getItem('christmas-album') || 'null');
+    if (storedAlbum && Array.isArray(storedAlbum.owned)) albumState = storedAlbum;
+} catch (error) {
+    console.warn('ไม่สามารถโหลดสมุดสะสมได้', error);
+}
+
+try {
+    const storedMissions = JSON.parse(localStorage.getItem('christmas-missions') || 'null');
+    if (storedMissions) missionState = { ...missionState, ...storedMissions };
+} catch (error) {
+    console.warn('ไม่สามารถโหลดภารกิจได้', error);
+}
+
+try {
+    const storedDecorations = JSON.parse(localStorage.getItem('christmas-decorations') || 'null');
+    if (storedDecorations) decorationState = storedDecorations;
+} catch (error) {
+    console.warn('ไม่สามารถโหลดการแต่งต้นไม้ได้', error);
+}
+
+function persistAlbum() {
+    albumState.points = albumCatalog.reduce((sum, item) =>
+        albumState.owned.includes(item.id) ? sum + item.points : sum, 0);
+    try {
+        localStorage.setItem('christmas-album', JSON.stringify(albumState));
+    } catch (error) {
+        console.warn('ไม่สามารถบันทึกสมุดสะสมได้', error);
+    }
+}
+
+function collectAlbumItem(id) {
+    if (!albumCatalog.some(item => item.id === id)) return;
+    if (albumState.owned.includes(id)) return;
+    albumState.owned.push(id);
+    persistAlbum();
+    renderAlbum();
+}
+
+function getMissionDateReset() {
+    const today = new Date().toISOString().slice(0, 10);
+    if (missionState.date !== today) {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yesterdayKey = yesterday.toISOString().slice(0, 10);
+        missionState.streak =
+            missionState.date === yesterdayKey ? missionState.streak : 0;
+        missionState.date = today;
+        missionState.rewardClaimed = false;
+        missionState.progress = { gift: 0, memory: 0, santa: 0, wish: 0 };
+    }
+}
+
+function saveMissions() {
+    try {
+        localStorage.setItem('christmas-missions', JSON.stringify(missionState));
+    } catch (error) {
+        console.warn('ไม่สามารถบันทึกภารกิจได้', error);
+    }
+}
+
+function completeMission(type) {
+    getMissionDateReset();
+    missionState.progress[type] = Math.min(1, missionState.progress[type] + 1);
+
+    const complete = Object.values(missionState.progress).every(value => value >= 1);
+    if (complete && !missionState.rewardClaimed) {
+        missionState.rewardClaimed = true;
+        missionState.streak++;
+        save.total += 5;
+        persist();
+        collectAlbumItem('rainbow');
+        for (let i = 0; i < 10; i++) {
+            setTimeout(() => createFirework(
+                randomRange(W * 0.2, W * 0.8),
+                randomRange(H * 0.12, H * 0.55)
+            ), i * 180);
+        }
+        show('LEGENDARY', 'Daily Miracle Complete!', 'ได้รับ 5 กล่องและ Rainbow Spark');
+    }
+    saveMissions();
+    renderMissions();
+}
+
+function renderMissions() {
+    getMissionDateReset();
+    const missions = [
+        { type: 'gift', icon: '🎁', title: 'เปิดกล่องของขวัญ', detail: 'ทำภารกิจหนึ่งครั้ง' },
+        { type: 'memory', icon: '▦', title: 'ชนะจับคู่คริสต์มาส', detail: 'จับคู่ครบ 6 คู่' },
+        { type: 'santa', icon: '🎅', title: 'เล่นกับซานต้า', detail: 'จบมินิเกมซานต้า' },
+        { type: 'wish', icon: '✦', title: 'ส่งคำอธิษฐาน', detail: 'ทำคำอธิษฐานให้เพื่อน' }
+    ];
+    $('missionList').innerHTML = missions.map(mission => {
+        const done = missionState.progress[mission.type] >= 1;
+        return `<div class="mission-row ${done ? 'complete' : ''}">
+            <span class="mission-icon">${mission.icon}</span>
+            <div class="mission-copy"><strong>${mission.title}</strong><span>${mission.detail}</span></div>
+            <span class="mission-state">${done ? 'สำเร็จ ✓' : '0 / 1'}</span>
+        </div>`;
+    }).join('');
+    $('missionStreak').textContent = `${missionState.streak} วันต่อเนื่อง`;
+    $('streakDays').innerHTML = Array.from({ length: 7 }, (_, index) =>
+        `<span class="streak-day ${index < Math.min(7, missionState.streak) ? 'active' : ''}">${index + 1}</span>`
+    ).join('');
+}
+
+function renderAlbum() {
+    persistAlbum();
+    const ownedCount = albumCatalog.filter(item => albumState.owned.includes(item.id)).length;
+    $('albumOwned').textContent = `${ownedCount} / ${albumCatalog.length}`;
+    $('albumPoints').textContent = `${albumState.points} แต้มสะสม`;
+    $('albumGrid').innerHTML = albumCatalog.map(item => {
+        const owned = albumState.owned.includes(item.id);
+        return `<div class="album-item ${owned ? '' : 'locked'}">
+            <span class="album-item-icon">${owned ? item.icon : '?'}</span>
+            <strong>${owned ? item.name : '???'}</strong>
+            <small>${item.rarity} · ${item.points}</small>
+        </div>`;
+    }).join('');
+}
+
 // ==================================================
 // 04. ระบบปรับขนาด Canvas
 // ==================================================
@@ -281,8 +491,9 @@ function draw(ms) {
     angle += drag ? 0 : 0.004;
 
 
-    // ลดเอฟเฟกต์ระเบิดอนุภาค
-    burst *= 0.975;
+    // ขยายอนุภาคอย่างนุ่มนวลแทนการกระโดดทันที
+    burst += (burstTarget - burst) * 0.08;
+    burstTarget *= 0.94;
 
 
     // ตำแหน่งต้นคริสต์มาส
@@ -408,7 +619,7 @@ function draw(ms) {
 
     let spread =
         1 +
-        burst * 0.9 +
+        burst * 0.22 +
         beat * 0.12;
 
 
@@ -655,6 +866,24 @@ function draw(ms) {
 
     ctx.fill();
 
+    ctx.shadowBlur = 0;
+    ctx.font = '26px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const topperIcons = { star: '⭐', bell: '🔔', gift: '🎁', snowflake: '❄️' };
+    ctx.fillText(topperIcons[decorationState.topper] || '⭐', cx, top - 14);
+
+    const ornamentIcons = { red: '🔴', gold: '🟡', rainbow: '🌈', blue: '🔵' };
+    ctx.font = '16px system-ui';
+    for (let i = 0; i < 10; i++) {
+        const u = 0.22 + i * 0.065;
+        const spread = u * sz * 0.48;
+        const ornamentAngle = i * 1.73 + angle;
+        const ox = cx + Math.cos(ornamentAngle) * spread;
+        const oy = top + u * sz;
+        ctx.fillText(ornamentIcons[decorationState.ornament] || '🔴', ox, oy);
+    }
+
 
     // คืนค่าการวาดภาพ
     ctx.shadowBlur = 0;
@@ -703,7 +932,7 @@ c.onpointerup = () => {
 
     drag = false;
 
-    burst = 0.7;
+    burstTarget = Math.max(burstTarget, 0.18);
 
 };
 
@@ -953,7 +1182,7 @@ function show(rarity, message, detail) {
 
 
     // เอฟเฟกต์ระเบิดอนุภาค
-    burst = 1.5;
+    burstTarget = Math.max(burstTarget, 1);
 
 }
 
@@ -999,6 +1228,8 @@ function gift() {
         b.remove();
 
         save.total++;
+        updateDailyStatus(true);
+        completeMission('gift');
 
 
         // สุ่มระดับความหายาก
@@ -1027,6 +1258,8 @@ function gift() {
         if (tier === 'SECRET') {
 
             applyTheme(7);
+            collectAlbumItem('rainbow');
+            collectAlbumItem('star');
 
             detail =
                 'คุณได้รับพลังแห่งสายรุ้ง Rainbow Miracle!';
@@ -1051,6 +1284,7 @@ function gift() {
             detail =
                 'ได้รับบรรยากาศระดับ Legendary: ' +
                 themeData[index].name;
+            collectAlbumItem(index === 3 ? 'reindeer' : 'santa');
 
         }
 
@@ -1069,6 +1303,7 @@ function gift() {
             detail =
                 'ได้รับบรรยากาศพิเศษ: ' +
                 themeData[index].name;
+            collectAlbumItem('gift');
 
         }
 
@@ -1081,7 +1316,12 @@ function gift() {
 
             detail =
                 'ขอให้โชคดีและมีความสุขตลอดปี!';
+            collectAlbumItem('candy');
 
+        }
+
+        if (tier === 'COMMON') {
+            collectAlbumItem('pine');
         }
 
 
@@ -1344,7 +1584,7 @@ function applyTheme(index, animate = true) {
     // เอฟเฟกต์เมื่อเปลี่ยนธีม
     if (animate) {
 
-        burst = 0.8;
+        burstTarget = Math.max(burstTarget, 0.55);
 
     }
 
@@ -1831,9 +2071,9 @@ function spawnSanta() {
     santa.onclick = () => {
         const rect = santa.getBoundingClientRect();
         createFirework(rect.x + rect.width / 2, rect.y + rect.height / 2);
-        gift();
-        burst = 1.2;
+        burstTarget = Math.max(burstTarget, 0.7);
         removeSanta();
+        openSantaGame();
     };
     setTimeout(removeSanta, 14100);
 }
@@ -1862,7 +2102,7 @@ function spawnShootingStar() {
         starWishInput.value = '';
         starWishModal.showModal();
         starWishInput.focus();
-        burst = 0.8;
+        burstTarget = Math.max(burstTarget, 0.55);
     };
     setTimeout(() => star.remove(), 4100);
 }
@@ -1873,6 +2113,490 @@ function scheduleShootingStar() {
         scheduleShootingStar();
     }, randomRange(8000, 20000));
 }
+
+// ==============================================
+// มินิเกมเก็บของขวัญกับซานต้า
+// ==============================================
+
+const santaGameModal = $('santaGameModal');
+const santaGameBoard = $('santaGameBoard');
+const santaScoreEl = $('santaScore');
+const santaComboEl = $('santaCombo');
+const santaTimerEl = $('santaTimer');
+const santaBestEl = $('santaBest');
+let santaGameTimer = null;
+let santaItemTimer = null;
+let santaGameEndsAt = 0;
+let santaGameScore = 0;
+let santaGameCombo = 1;
+let santaGameRunning = false;
+
+let santaGameBest = 0;
+try {
+    const storedBest = Number(localStorage.getItem('christmas-santa-best') || 0);
+    santaGameBest = Number.isFinite(storedBest) ? storedBest : 0;
+} catch (error) {
+    console.warn('ไม่สามารถโหลดคะแนนซานต้าได้', error);
+}
+santaBestEl.textContent = `คะแนนสูงสุด: ${santaGameBest}`;
+
+function stopSantaGame() {
+    santaGameRunning = false;
+    clearInterval(santaGameTimer);
+    clearInterval(santaItemTimer);
+    santaGameTimer = null;
+    santaItemTimer = null;
+    santaGameBoard.querySelectorAll('.santa-item').forEach(item => item.remove());
+}
+
+function showSantaItemResult(item, text, good) {
+    if (item.classList.contains('hit')) return;
+    item.classList.add('hit');
+    item.textContent = text;
+
+    if (good) {
+        santaGameCombo = Math.min(santaGameCombo + 1, 5);
+        santaComboEl.textContent = `x${santaGameCombo}`;
+    } else {
+        santaGameCombo = 1;
+        santaComboEl.textContent = 'x1';
+    }
+
+    setTimeout(() => item.remove(), 180);
+}
+
+function spawnSantaItem() {
+    if (!santaGameRunning) return;
+
+    const roll = rand();
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'santa-item';
+
+    if (roll < 0.14) {
+        item.dataset.kind = 'coal';
+        item.textContent = '🪨';
+    } else if (roll < 0.28) {
+        item.dataset.kind = 'star';
+        item.textContent = '⭐';
+    } else {
+        item.dataset.kind = 'gift';
+        item.textContent = '🎁';
+    }
+
+    item.style.left = `${randomRange(4, 84)}%`;
+    item.style.setProperty('--fall-duration', `${randomRange(2.2, 3.8)}s`);
+    item.setAttribute('aria-label',
+        item.dataset.kind === 'coal' ? 'ถ่านหิมะ' :
+        item.dataset.kind === 'star' ? 'ดาวพิเศษ' : 'ของขวัญ');
+
+    item.onclick = event => {
+        event.stopPropagation();
+        if (!santaGameRunning || item.classList.contains('hit')) return;
+
+        if (item.dataset.kind === 'coal') {
+            santaGameScore = Math.max(0, santaGameScore - 8);
+            showSantaItemResult(item, '💥', false);
+        } else if (item.dataset.kind === 'star') {
+            santaGameScore += 25 * santaGameCombo;
+            showSantaItemResult(item, '✨', true);
+        } else {
+            santaGameScore += 10 * santaGameCombo;
+            showSantaItemResult(item, '+10', true);
+        }
+
+        santaScoreEl.textContent = santaGameScore;
+        burstTarget = Math.max(burstTarget, 0.35);
+    };
+
+    santaGameBoard.appendChild(item);
+    setTimeout(() => {
+        if (item.isConnected) item.remove();
+    }, 3900);
+}
+
+function finishSantaGame() {
+    if (!santaGameRunning) return;
+    stopSantaGame();
+    santaTimerEl.textContent = '0';
+
+    if (santaGameScore > santaGameBest) {
+        santaGameBest = santaGameScore;
+        try {
+            localStorage.setItem('christmas-santa-best', String(santaGameBest));
+        } catch (error) {
+            console.warn('ไม่สามารถบันทึกคะแนนซานต้าได้', error);
+        }
+        santaBestEl.textContent = `คะแนนสูงสุด: ${santaGameBest}`;
+    }
+
+    const reward = santaGameScore >= 180 ? 3 : santaGameScore >= 90 ? 2 : 1;
+    save.total += reward;
+    updateDailyStatus(true);
+    completeMission('santa');
+    persist();
+
+    santaGameModal.close();
+    burstTarget = 1;
+    for (let i = 0; i < 8; i++) {
+        setTimeout(() => createFirework(
+            randomRange(W * 0.25, W * 0.75),
+            randomRange(H * 0.12, H * 0.55)
+        ), i * 180);
+    }
+
+    show(
+        reward === 3 ? 'LEGENDARY' : reward === 2 ? 'EPIC' : 'RARE',
+        santaGameScore >= 180 ? 'Santa is impressed!' : 'Great Christmas run!',
+        `คะแนน ${santaGameScore} · ได้รับ ${reward} กล่องของขวัญ`
+    );
+}
+
+function startSantaGame() {
+    stopSantaGame();
+    santaGameRunning = true;
+    santaGameScore = 0;
+    santaGameCombo = 1;
+    santaGameEndsAt = Date.now() + 30000;
+    santaScoreEl.textContent = '0';
+    santaComboEl.textContent = 'x1';
+    santaTimerEl.textContent = '30';
+
+    const startMessage = santaGameBoard.querySelector('.game-start-message');
+    if (startMessage) startMessage.remove();
+
+    spawnSantaItem();
+    santaItemTimer = setInterval(spawnSantaItem, 520);
+    santaGameTimer = setInterval(() => {
+        const remaining = Math.max(0, Math.ceil((santaGameEndsAt - Date.now()) / 1000));
+        santaTimerEl.textContent = String(remaining);
+        if (remaining <= 0) finishSantaGame();
+    }, 100);
+}
+
+function openSantaGame() {
+    closeThemePanel();
+    if ($('modal').open) $('modal').close();
+    if (santaGameModal.open) return;
+
+    santaGameBoard.querySelectorAll('.santa-item').forEach(item => item.remove());
+    if (!santaGameBoard.querySelector('.game-start-message')) {
+        santaGameBoard.insertAdjacentHTML('afterbegin', `
+            <div class="game-start-message">
+                <span>🎅</span>
+                <p>แตะของขวัญและดาว<br>หลบถ่านหิมะ!</p>
+            </div>
+        `);
+    }
+    santaGameModal.showModal();
+}
+
+$('startSantaGame').onclick = startSantaGame;
+$('closeSantaGame').onclick = () => {
+    stopSantaGame();
+    santaGameModal.close();
+};
+
+santaGameModal.addEventListener('cancel', event => {
+    event.preventDefault();
+    stopSantaGame();
+    santaGameModal.close();
+});
+
+// ==============================================
+// เกมจับคู่คริสต์มาส
+// ==============================================
+
+const memoryModal = $('memoryModal');
+const memoryBoard = $('memoryBoard');
+let memoryStartedAt = 0;
+let memoryTimer = null;
+let memoryMoves = 0;
+let memoryPairs = 0;
+let memoryLocked = false;
+
+function formatMemoryTime(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const remainder = seconds % 60;
+    return `${minutes}:${String(remainder).padStart(2, '0')}`;
+}
+
+function shuffleMemoryItems(items) {
+    const copy = [...items];
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+}
+
+function finishMemoryGame() {
+    clearInterval(memoryTimer);
+    const elapsed = Math.max(1, Math.floor((Date.now() - memoryStartedAt) / 1000));
+    $('memoryTime').textContent = formatMemoryTime(elapsed);
+
+    const reward = elapsed <= 45 && memoryMoves <= 10 ? 2 : 1;
+    save.total += reward;
+    updateDailyStatus(true);
+    completeMission('memory');
+    persist();
+    memoryModal.close();
+
+    for (let i = 0; i < 6; i++) {
+        setTimeout(() => createFirework(
+            randomRange(W * 0.25, W * 0.75),
+            randomRange(H * 0.15, H * 0.55)
+        ), i * 150);
+    }
+
+    show(
+        reward === 2 ? 'LEGENDARY' : 'EPIC',
+        'Christmas memory complete!',
+        `จับคู่ครบใน ${memoryMoves} ครั้ง · ได้รับ ${reward} กล่องของขวัญ`
+    );
+}
+
+function startMemoryGame() {
+    clearInterval(memoryTimer);
+    memoryMoves = 0;
+    memoryPairs = 0;
+    memoryLocked = false;
+    memoryStartedAt = Date.now();
+    $('memoryMoves').textContent = '0';
+    $('memoryPairs').textContent = '0/6';
+    $('memoryTime').textContent = '0:00';
+    memoryBoard.innerHTML = '';
+
+    const symbols = ['🎄', '🎁', '🔔', '⭐', '🦌', '⛄'];
+    const cards = shuffleMemoryItems([...symbols, ...symbols]);
+
+    cards.forEach(symbol => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'memory-card';
+        card.dataset.symbol = symbol;
+        card.setAttribute('aria-label', 'ไพ่คริสต์มาส');
+        card.textContent = symbol;
+        card.onclick = () => {
+            if (
+                memoryLocked ||
+                card.classList.contains('flipped') ||
+                card.classList.contains('matched')
+            ) return;
+
+            card.classList.add('flipped');
+            const flipped = [...memoryBoard.querySelectorAll('.memory-card.flipped')];
+
+            if (flipped.length === 1) return;
+
+            memoryMoves++;
+            $('memoryMoves').textContent = String(memoryMoves);
+
+            if (flipped[0].dataset.symbol === flipped[1].dataset.symbol) {
+                flipped.forEach(matchedCard => {
+                    matchedCard.classList.remove('flipped');
+                    matchedCard.classList.add('matched');
+                });
+                memoryPairs++;
+                $('memoryPairs').textContent = `${memoryPairs}/6`;
+                burstTarget = Math.max(burstTarget, 0.4);
+
+                if (memoryPairs === 6) finishMemoryGame();
+            } else {
+                memoryLocked = true;
+                setTimeout(() => {
+                    flipped.forEach(hiddenCard => hiddenCard.classList.remove('flipped'));
+                    memoryLocked = false;
+                }, 650);
+            }
+        };
+        memoryBoard.appendChild(card);
+    });
+
+    memoryTimer = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - memoryStartedAt) / 1000);
+        $('memoryTime').textContent = formatMemoryTime(elapsed);
+    }, 250);
+}
+
+$('memory').onclick = () => {
+    closeThemePanel();
+    if (memoryModal.open) return;
+    memoryModal.showModal();
+    startMemoryGame();
+};
+$('closeMemory').onclick = () => {
+    clearInterval(memoryTimer);
+    memoryModal.close();
+};
+$('startMemory').onclick = startMemoryGame;
+memoryModal.addEventListener('cancel', event => {
+    event.preventDefault();
+    clearInterval(memoryTimer);
+    memoryModal.close();
+});
+
+// ==============================================
+// หน้าจัดการภารกิจ สมุดสะสม และโลกเพื่อน
+// ==============================================
+
+const missionModal = $('missionModal');
+const albumModal = $('albumModal');
+const decorateModal = $('decorateModal');
+const worldModal = $('worldModal');
+
+function openFeatureModal(modal) {
+    closeThemePanel();
+    if (modal.open) return;
+    modal.showModal();
+}
+
+$('missions').onclick = () => {
+    renderMissions();
+    openFeatureModal(missionModal);
+};
+$('closeMissions').onclick = () => missionModal.close();
+missionModal.addEventListener('cancel', event => {
+    event.preventDefault();
+    missionModal.close();
+});
+
+$('collectionAlbum').onclick = () => {
+    renderAlbum();
+    openFeatureModal(albumModal);
+};
+$('closeAlbum').onclick = () => albumModal.close();
+albumModal.addEventListener('cancel', event => {
+    event.preventDefault();
+    albumModal.close();
+});
+
+function renderDecorator() {
+    const topperList = $('topperList');
+    const topperOptions = [
+        { id: 'star', icon: '⭐', owned: true },
+        { id: 'bell', icon: '🔔', owned: albumState.owned.includes('bell') },
+        { id: 'gift', icon: '🎁', owned: albumState.owned.includes('gift') },
+        { id: 'snowflake', icon: '❄️', owned: albumState.owned.includes('snowflake') }
+    ];
+    topperList.innerHTML = topperOptions.map(option =>
+        `<button type="button" class="decorate-option ${option.owned ? '' : 'locked'} ${decorationState.topper === option.id ? 'selected' : ''}" data-topper="${option.id}" ${option.owned ? '' : 'disabled'}>${option.icon}</button>`
+    ).join('');
+
+    topperList.querySelectorAll('[data-topper]').forEach(button => {
+        button.onclick = () => {
+            decorationState.topper = button.dataset.topper;
+            renderDecorator();
+        };
+    });
+
+    const ornamentList = $('ornamentList');
+    const ornamentOptions = [
+        { id: 'red', icon: '🔴', owned: true },
+        { id: 'gold', icon: '🟡', owned: albumState.owned.includes('star') },
+        { id: 'blue', icon: '🔵', owned: albumState.owned.includes('bell') },
+        { id: 'rainbow', icon: '🌈', owned: albumState.owned.includes('rainbow') }
+    ];
+    ornamentList.innerHTML = ornamentOptions.map(option =>
+        `<button type="button" class="decorate-option ${option.owned ? '' : 'locked'} ${decorationState.ornament === option.id ? 'selected' : ''}" data-ornament="${option.id}" ${option.owned ? '' : 'disabled'}>${option.icon}</button>`
+    ).join('');
+
+    ornamentList.querySelectorAll('[data-ornament]').forEach(button => {
+        button.onclick = () => {
+            decorationState.ornament = button.dataset.ornament;
+            renderDecorator();
+        };
+    });
+}
+
+$('decorate').onclick = () => {
+    renderDecorator();
+    openFeatureModal(decorateModal);
+};
+$('closeDecorate').onclick = () => decorateModal.close();
+decorateModal.addEventListener('cancel', event => {
+    event.preventDefault();
+    decorateModal.close();
+});
+$('saveDecorations').onclick = () => {
+    try {
+        localStorage.setItem('christmas-decorations', JSON.stringify(decorationState));
+    } catch (error) {
+        console.warn('ไม่สามารถบันทึกการแต่งต้นไม้ได้', error);
+    }
+    burstTarget = 0.8;
+    decorateModal.close();
+    show('EPIC', 'ต้นไม้ของคุณสวยขึ้นแล้ว!', 'บันทึกดาวและเครื่องประดับเรียบร้อย');
+};
+
+$('shareWorld').onclick = () => openFeatureModal(worldModal);
+$('closeWorld').onclick = () => worldModal.close();
+worldModal.addEventListener('cancel', event => {
+    event.preventDefault();
+    worldModal.close();
+});
+
+$('shareWorldLink').onclick = async () => {
+    const wish = $('worldWish').value.trim();
+    if (!wish) {
+        $('worldWish').focus();
+        $('shareStatus').textContent = 'กรอกคำอวยพรก่อนส่งลิงก์นะ';
+        return;
+    }
+
+    completeMission('wish');
+    const payload = {
+        wish,
+        theme: save.theme,
+        topper: decorationState.topper,
+        ornament: decorationState.ornament
+    };
+    const url = new URL(location.href);
+    url.hash = `world=${encodeURIComponent(JSON.stringify(payload))}`;
+    $('shareStatus').textContent = url.href;
+
+    try {
+        if (navigator.share) {
+            await navigator.share({
+                title: 'Christmas Miracle',
+                text: wish,
+                url: url.href
+            });
+        } else if (navigator.clipboard) {
+            await navigator.clipboard.writeText(url.href);
+            $('shareStatus').textContent = 'คัดลอกลิงก์แล้ว: ' + url.href;
+        }
+    } catch (error) {
+        console.warn('ไม่สามารถส่งลิงก์ได้', error);
+    }
+};
+
+function receiveFriendWorld() {
+    if (!location.hash.startsWith('#world=')) return;
+    try {
+        const payload = JSON.parse(decodeURIComponent(location.hash.slice(7)));
+        if (Number.isInteger(payload.theme) && themeData[payload.theme]) {
+            applyTheme(payload.theme, false);
+        }
+        if (payload.topper) decorationState.topper = payload.topper;
+        if (payload.ornament) decorationState.ornament = payload.ornament;
+        const banner = document.createElement('div');
+        banner.className = 'friend-wish-banner';
+        banner.innerHTML = `<strong>A LITTLE MIRACLE FROM YOUR FRIEND</strong><span>${String(payload.wish || '').replace(/[<>]/g, '')}</span>`;
+        document.body.appendChild(banner);
+        setTimeout(() => banner.remove(), 10000);
+        burstTarget = 1;
+    } catch (error) {
+        console.warn('ไม่สามารถโหลดโลกเพื่อนได้', error);
+    }
+}
+
+getMissionDateReset();
+saveMissions();
+persistAlbum();
+renderMissions();
+renderAlbum();
+receiveFriendWorld();
 
 let savedWishes = [];
 try {
@@ -1894,6 +2618,7 @@ $('sendStarWish').onclick = () => {
     }
     starWishModal.close();
     starWishInput.value = '';
+    completeMission('wish');
     for (let i = 0; i < 5; i++) {
         setTimeout(() => createFirework(randomRange(W * .2, W * .8), randomRange(H * .1, H * .5)), i * 250);
     }

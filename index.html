@@ -13,13 +13,21 @@
     <aside class="count"><small>UNTIL CHRISTMAS</small><strong id="count"></strong><small>DAY / HOUR / MIN / SEC</small>
     </aside>
     <aside class="collection"><small>GIFT COLLECTION</small><strong id="total">00</strong><small
-            id="timer"></small><button id="themes">เปลี่ยนธีม ◈</button></aside>
+            id="timer"></small><small id="dailyStatus">DAY 1 · 0/3</small><button id="themes">เปลี่ยนธีม ◈</button></aside>
     <main>
         <p> A LITTLE MAGIC FOR EVERYONE </p>
         <h1>Make a wish.</h1><button id="wish">✦ ขอพรกับดวงดาว</button>
     </main>
-    <footer><button id="music">♫ เปิดเพลง</button><button id="full">⛶ เต็มหน้าจอ</button><button id="cinema">◉
-            Cinematic</button></footer>
+    <footer>
+        <button id="music">♫ เปิดเพลง</button>
+        <button id="full">⛶ เต็มหน้าจอ</button>
+        <button id="cinema">◉ Cinematic</button>
+        <button id="memory">▦ จับคู่</button>
+        <button id="missions">★ ภารกิจ</button>
+        <button id="collectionAlbum">◈ สมุดสะสม</button>
+        <button id="decorate">❖ แต่งต้นไม้</button>
+        <button id="shareWorld">☄ โลกเพื่อน</button>
+    </footer>
     <div id="gifts"></div>
     <dialog id="modal"><small id="rarity"></small>
         <h2 id="message"></h2>
@@ -57,6 +65,100 @@
         ปิด
     </button>
 
+</dialog>
+
+<dialog id="santaGameModal" class="santa-game-modal">
+    <div class="santa-game-header">
+        <div>
+            <span class="game-kicker">SANTA'S MINI CHALLENGE</span>
+            <h2>เก็บของขวัญให้ครบ!</h2>
+        </div>
+        <button id="closeSantaGame" type="button" aria-label="ปิดมินิเกม">&times;</button>
+    </div>
+
+    <div class="santa-game-stats">
+        <span>คะแนน <strong id="santaScore">0</strong></span>
+        <span>คอมโบ <strong id="santaCombo">x1</strong></span>
+        <span>เวลา <strong id="santaTimer">30</strong>s</span>
+    </div>
+
+    <div id="santaGameBoard" class="santa-game-board" aria-label="สนามเก็บของขวัญ">
+        <div class="game-start-message">
+            <span>🎅</span>
+            <p>แตะของขวัญและดาว<br>หลบถ่านหิมะ!</p>
+        </div>
+    </div>
+
+    <div class="santa-game-footer">
+        <span id="santaBest">คะแนนสูงสุด: 0</span>
+        <button id="startSantaGame" type="button">เริ่มเล่น ✦</button>
+    </div>
+</dialog>
+
+<dialog id="memoryModal" class="memory-modal">
+    <div class="memory-header">
+        <div>
+            <span class="memory-kicker">DAILY MEMORY</span>
+            <h2>จับคู่คริสต์มาส</h2>
+        </div>
+        <button id="closeMemory" type="button" aria-label="ปิดเกมจับคู่">&times;</button>
+    </div>
+    <div class="memory-stats">
+        <span>จับคู่ <strong id="memoryPairs">0/6</strong></span>
+        <span>ครั้ง <strong id="memoryMoves">0</strong></span>
+        <span>เวลา <strong id="memoryTime">0:00</strong></span>
+    </div>
+    <div id="memoryBoard" class="memory-board" aria-label="กระดานจับคู่คริสต์มาส"></div>
+    <button id="startMemory" type="button" class="memory-start">เริ่มเกมใหม่ ✦</button>
+</dialog>
+
+<dialog id="missionModal" class="feature-modal mission-modal">
+    <div class="feature-header">
+        <div><span class="feature-kicker">DAILY MIRACLE</span><h2>ภารกิจคริสต์มาส</h2></div>
+        <button id="closeMissions" type="button" aria-label="ปิดภารกิจ">&times;</button>
+    </div>
+    <div id="missionList" class="mission-list"></div>
+    <div class="streak-track">
+        <span id="missionStreak">0 วันต่อเนื่อง</span>
+        <div class="streak-days" id="streakDays"></div>
+    </div>
+</dialog>
+
+<dialog id="albumModal" class="feature-modal album-modal">
+    <div class="feature-header">
+        <div><span class="feature-kicker">MY COLLECTION</span><h2>สมุดสะสมคริสต์มาส</h2></div>
+        <button id="closeAlbum" type="button" aria-label="ปิดสมุดสะสม">&times;</button>
+    </div>
+    <div class="album-summary"><span id="albumOwned">0 / 12</span><span id="albumPoints">0 แต้มสะสม</span></div>
+    <div id="albumGrid" class="album-grid"></div>
+</dialog>
+
+<dialog id="decorateModal" class="feature-modal decorate-modal">
+    <div class="feature-header">
+        <div><span class="feature-kicker">TREE STUDIO</span><h2>แต่งต้นคริสต์มาส</h2></div>
+        <button id="closeDecorate" type="button" aria-label="ปิดห้องแต่งต้นไม้">&times;</button>
+    </div>
+    <p class="decorate-description">เลือกดาวและเครื่องประดับที่ปลดล็อกจากสมุดสะสม</p>
+    <div class="decorate-section">
+        <span>ดาวยอดต้นไม้</span>
+        <div id="topperList" class="decorate-options"></div>
+    </div>
+    <div class="decorate-section">
+        <span>ลูกบอลประดับ</span>
+        <div id="ornamentList" class="decorate-options"></div>
+    </div>
+    <button id="saveDecorations" type="button" class="save-decorations">บันทึกการแต่งต้นไม้ ✦</button>
+</dialog>
+
+<dialog id="worldModal" class="feature-modal world-modal">
+    <div class="feature-header">
+        <div><span class="feature-kicker">FRIEND'S CHRISTMAS</span><h2>ส่งโลกให้เพื่อน</h2></div>
+        <button id="closeWorld" type="button" aria-label="ปิดโลกเพื่อน">&times;</button>
+    </div>
+    <p class="world-description">เขียนคำอวยพร แล้วส่งลิงก์ธีมต้นไม้ของคุณให้เพื่อนเปิดรับความสุข</p>
+    <textarea id="worldWish" maxlength="180" placeholder="อวยพรปีใหม่นี้ให้เพื่อนของคุณ..."></textarea>
+    <button id="shareWorldLink" type="button" class="share-world-link">สร้างและส่งลิงก์ ✦</button>
+    <p id="shareStatus" class="share-status"></p>
 </dialog>
 
     <script src="script.js" defer></script>
