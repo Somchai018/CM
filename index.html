@@ -22,17 +22,40 @@
         <button id="music">♫ เปิดเพลง</button>
         <button id="full">⛶ เต็มหน้าจอ</button>
         <button id="cinema">◉ Cinematic</button>
-        <button id="memory">▦ จับคู่</button>
+        <button id="openGames" aria-haspopup="dialog">🎮 มินิเกม</button>
         <button id="missions">★ ภารกิจ</button>
         <button id="collectionAlbum">◈ สมุดสะสม</button>
         <button id="decorate">❖ แต่งต้นไม้</button>
         <button id="shareWorld">☄ โลกเพื่อน</button>
-        <button id="santaHeist">🎅 ขโมยของ</button>
     </footer>
     <div id="gifts"></div>
+    <dialog id="gamesMenu" class="games-menu" aria-labelledby="gamesTitle">
+        <div class="games-menu-header">
+            <h2 id="gamesTitle">มินิเกมคริสต์มาส</h2>
+            <button id="closeGames" type="button" aria-label="ปิดเมนูมินิเกม">×</button>
+        </div>
+        <div class="game-choices">
+            <button id="santaHeist" type="button">
+                <span aria-hidden="true">🎅</span>
+                <span><strong>ซานต้าขโมยของ</strong><small>เปลี่ยนเลน กระโดด และสไลด์หลบสิ่งกีดขวาง · 45 วิ</small></span>
+            </button>
+            <button id="santaCatch" type="button">
+                <span aria-hidden="true">🎁</span>
+                <span><strong>เก็บของขวัญ</strong><small>เก็บของขวัญกับดาว แล้วหลบถ่านหิมะ · 30 วิ</small></span>
+            </button>
+            <button id="memory" type="button">
+                <span aria-hidden="true">▦</span>
+                <span><strong>จับคู่คริสต์มาส</strong><small>พลิกไพ่แล้วตามหาภาพเหมือนกันให้ครบ 6 คู่</small></span>
+            </button>
+        </div>
+    </dialog>
     <dialog id="modal"><small id="rarity"></small>
         <h2 id="message"></h2>
-        <p id="detail"></p><button id="close">เก็บความสุขนี้ไว้ ✦</button>
+        <p id="detail"></p>
+        <div class="result-actions">
+            <button id="close">เก็บความสุขนี้ไว้ ✦</button>
+            <button id="replayGame" type="button" hidden>เล่นอีกครั้ง</button>
+        </div>
     </dialog>
     <div id="toast"></div>
 
@@ -125,9 +148,14 @@
         <span>คะแนน <strong id="heistScore">0</strong></span>
         <span>Combo <strong id="heistCombo">x1</strong></span>
         <span>เวลา <strong id="heistTimer">45</strong>s</span>
+        <span>พลังชีวิต <strong id="heistLives">3</strong></span>
     </div>
-    <div id="heistBoard" class="heist-board" aria-label="สนามขโมยของขวัญ">
-        <div class="heist-track">
+    <div id="heistBoard" class="heist-board" tabindex="0" aria-describedby="heistHint" aria-label="สนามขโมยของขวัญ">
+        <div id="heistGuide" class="heist-guide">
+            <strong>เก็บ 🎁 และ ⭐</strong>
+            <span>กระโดดข้ามถ่าน 🪨 · สไลด์หลบรถยาม 🚓</span>
+        </div>
+        <div class="heist-track" aria-hidden="true">
             <span></span><span></span><span></span>
         </div>
         <div id="heistSanta" class="heist-santa">
@@ -140,7 +168,7 @@
         <button id="heistSlide" type="button" aria-label="สไลด์">▼ สไลด์</button>
         <button id="heistRight" type="button" aria-label="เลื่อนขวา">→</button>
     </div>
-    <p class="heist-key-hint">คีย์บอร์ด: A/D หรือ ←/→ เลน · W/↑/Space กระโดด · S/↓ สไลด์</p>
+    <p id="heistHint" class="heist-key-hint">คีย์บอร์ด: A/D หรือ ←/→ เลน · W/↑/Space กระโดด · S/↓ สไลด์</p>
     <button id="startHeist" type="button" class="heist-start">เริ่มแผนปล้นของขวัญ ✦</button>
 </dialog>
 

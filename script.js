@@ -1143,7 +1143,14 @@ function randomWish() {
 // 13. ระบบแสดงหน้าต่างข้อความ
 // ==================================================
 
-function show(rarity, message, detail) {
+const replayGameButton = $('replayGame');
+
+function show(rarity, message, detail, replay) {
+    replayGameButton.hidden = !replay;
+    replayGameButton.onclick = replay ? () => {
+        $('modal').close();
+        replay();
+    } : null;
 
     $('rarity').textContent = rarity;
 
@@ -2128,6 +2135,16 @@ function scheduleShootingStar() {
 // มินิเกมเก็บของขวัญกับซานต้า
 // ==============================================
 
+const gamesMenu = $('gamesMenu');
+const gamesMenuButton = $('openGames');
+
+gamesMenuButton.onclick = () => {
+    closeThemePanel();
+    gamesMenu.showModal();
+    $('santaHeist').focus();
+};
+$('closeGames').onclick = () => gamesMenu.close();
+
 const santaGameModal = $('santaGameModal');
 const santaGameBoard = $('santaGameBoard');
 const santaScoreEl = $('santaScore');
@@ -2161,6 +2178,9 @@ function stopSantaGame() {
 
 function showSantaItemResult(item, text, good) {
     if (item.classList.contains('hit')) return;
+    const fallOffset = item.getBoundingClientRect().top - santaGameBoard.getBoundingClientRect().top;
+    item.style.top = `${fallOffset - santaGameBoard.clientTop}px`;
+    item.disabled = true;
     item.classList.add('hit');
     item.textContent = text;
 
@@ -2195,7 +2215,8 @@ function spawnSantaItem() {
     }
 
     item.style.left = `${randomRange(4, 84)}%`;
-    item.style.setProperty('--fall-duration', `${randomRange(2.2, 3.8)}s`);
+    const fallDuration = randomRange(2.2, 3.8);
+    item.style.setProperty('--fall-duration', `${fallDuration}s`);
     item.setAttribute('aria-label',
         item.dataset.kind === 'coal' ? 'ถ่านหิมะ' :
         item.dataset.kind === 'star' ? 'ดาวพิเศษ' : 'ของขวัญ');
@@ -2211,8 +2232,9 @@ function spawnSantaItem() {
             santaGameScore += 25 * santaGameCombo;
             showSantaItemResult(item, '✨', true);
         } else {
-            santaGameScore += 10 * santaGameCombo;
-            showSantaItemResult(item, '+10', true);
+            const points = 10 * santaGameCombo;
+            santaGameScore += points;
+            showSantaItemResult(item, `+${points}`, true);
         }
 
         santaScoreEl.textContent = santaGameScore;
@@ -2221,8 +2243,8 @@ function spawnSantaItem() {
 
     santaGameBoard.appendChild(item);
     setTimeout(() => {
-        if (item.isConnected) item.remove();
-    }, 3900);
+        if (item.isConnected && !item.classList.contains('hit')) item.remove();
+    }, fallDuration * 1000);
 }
 
 function finishSantaGame() {
@@ -2258,7 +2280,8 @@ function finishSantaGame() {
     show(
         reward === 3 ? 'LEGENDARY' : reward === 2 ? 'EPIC' : 'RARE',
         santaGameScore >= 180 ? 'Santa is impressed!' : 'Great Christmas run!',
-        `คะแนน ${santaGameScore} · ได้รับ ${reward} กล่องของขวัญ`
+        `คะแนน ${santaGameScore} · ได้รับ ${reward} กล่องของขวัญ`,
+        openSantaGame
     );
 }
 
@@ -2298,9 +2321,17 @@ function openSantaGame() {
             </div>
         `);
     }
+    santaScoreEl.textContent = '0';
+    santaComboEl.textContent = 'x1';
+    santaTimerEl.textContent = '30';
     santaGameModal.showModal();
+    $('startSantaGame').focus();
 }
 
+$('santaCatch').onclick = () => {
+    gamesMenu.close();
+    openSantaGame();
+};
 $('startSantaGame').onclick = startSantaGame;
 $('closeSantaGame').onclick = () => {
     stopSantaGame();
@@ -2320,8 +2351,9 @@ santaGameModal.addEventListener('cancel', event => {
 const heistModal = $('heistModal');
 const heistBoard = $('heistBoard');
 const heistSanta = $('heistSanta');
+const heistGuide = $('heistGuide');
+const heistStartButton = $('startHeist');
 let heistRunning = false;
-let heistPaused = false;
 let heistLane = 1;
 let heistScore = 0;
 let heistCombo = 1;
@@ -2329,7 +2361,9 @@ let heistLives = 3;
 let heistEndsAt = 0;
 let heistFrameId = null;
 let heistSpawnTimer = null;
-let heistClockTimer = null;
+let heistPreviousFrame = null;
+let heistHitTimer = null;
+let heistSwipeStart = null;
 let heistAction = 'run';
 let heistActionTimer = null;
 let heistRunTimer = null;
@@ -2386,9 +2420,11 @@ function clearHeistObjects() {
 
 function stopHeistGame() {
     heistRunning = false;
-    heistPaused = true;
     clearInterval(heistSpawnTimer);
-    clearInterval(heistClockTimer);
+    clearTimeout(heistHitTimer);
+    heistSwipeStart = null;
+    heistPreviousFrame = null;
+    heistAction = 'run';
     clearTimeout(heistActionTimer);
     clearInterval(heistRunTimer);
     clearInterval(heistIdleTimer);
@@ -2400,13 +2436,14 @@ function stopHeistGame() {
 function spawnHeistObject() {
     if (!heistRunning) return;
 
+    const secondsLeft = (heistEndsAt - Date.now()) / 1000;
     const roll = rand();
     let kind = 'gift';
     let icon = '🎁';
-    if (roll < 0.18) {
+    if (secondsLeft < 40 && roll < 0.18) {
         kind = 'coal';
         icon = '🪨';
-    } else if (roll < 0.31) {
+    } else if (secondsLeft < 40 && roll < 0.31) {
         kind = 'guard';
         icon = '🚓';
     } else if (roll > 0.82) {
@@ -2425,15 +2462,13 @@ function spawnHeistObject() {
         lane,
         kind,
         y: -70,
-        speed: 210 + rand() * 70
+        speed: 175 + Math.max(0, 45 - secondsLeft) * 2 + rand() * 35
     });
 }
 
 function finishHeistGame() {
     if (!heistRunning) return;
-    heistRunning = false;
     stopHeistGame();
-    heistPaused = false;
 
     if (heistScore > heistBest) {
         heistBest = heistScore;
@@ -2446,6 +2481,7 @@ function finishHeistGame() {
 
     const reward = heistScore >= 500 ? 5 : heistScore >= 300 ? 3 : heistScore >= 150 ? 2 : 1;
     save.total += reward;
+    updateDailyStatus(true);
     persist();
     collectAlbumItem('sled');
     completeMission('santa');
@@ -2461,12 +2497,13 @@ function finishHeistGame() {
     }
     show(
         reward >= 5 ? 'LEGENDARY' : reward >= 3 ? 'EPIC' : 'RARE',
-        'Santa Heist complete!',
-        `คะแนน ${heistScore} · สถิติ ${heistBest} · ได้รับ ${reward} กล่อง`
+        heistLives ? 'ซานต้าทำภารกิจสำเร็จ!' : 'ซานต้าหมดพลังชีวิต',
+        `คะแนน ${heistScore} · สถิติ ${heistBest} · ได้รับ ${reward} กล่อง`,
+        openHeistGame
     );
 }
 
-function heistLoop() {
+function heistLoop(now) {
     if (!heistRunning) return;
 
     const boardHeight = heistBoard.clientHeight;
@@ -2477,7 +2514,8 @@ function heistLoop() {
         return;
     }
 
-    const delta = 1 / 60;
+    const delta = heistPreviousFrame === null ? 0 : Math.min(0.05, (now - heistPreviousFrame) / 1000);
+    heistPreviousFrame = now;
     for (let i = heistObjects.length - 1; i >= 0; i--) {
         const object = heistObjects[i];
         object.y += object.speed * delta;
@@ -2498,11 +2536,12 @@ function heistLoop() {
                 collectAlbumItem(object.kind === 'star' ? 'star' : 'gift');
             } else {
                 heistLives--;
+                $('heistLives').textContent = String(heistLives);
                 heistCombo = 1;
                 heistSanta.classList.add('hit');
                 setHeistSprite('Dead', 5, 17);
-                setTimeout(() => heistSanta.classList.remove('hit'), 260);
-                setTimeout(() => setHeistSprite('Run', 3, 11), 360);
+                clearTimeout(heistHitTimer);
+                heistHitTimer = setTimeout(() => heistSanta.classList.remove('hit'), 260);
             }
 
             $('heistScore').textContent = String(heistScore);
@@ -2527,7 +2566,8 @@ function startHeistGame() {
     stopHeistGame();
     clearInterval(heistIdleTimer);
     heistRunning = true;
-    heistPaused = false;
+    heistGuide.hidden = true;
+    heistStartButton.textContent = 'เริ่มรอบใหม่';
     heistLane = 1;
     heistScore = 0;
     heistCombo = 1;
@@ -2538,6 +2578,8 @@ function startHeistGame() {
     $('heistScore').textContent = '0';
     $('heistCombo').textContent = 'x1';
     $('heistTimer').textContent = '45';
+    $('heistLives').textContent = String(heistLives);
+    heistBoard.focus();
     setHeistSprite('Run', 1, 11);
 
     clearInterval(heistSpawnTimer);
@@ -2559,6 +2601,11 @@ function openHeistGame() {
     if (heistModal.open) return;
     clearHeistObjects();
     heistSanta.classList.remove('jump', 'slide', 'hit');
+    heistSanta.style.left = '50%';
+    $('heistScore').textContent = '0';
+    $('heistCombo').textContent = 'x1';
+    $('heistTimer').textContent = '45';
+    $('heistLives').textContent = '3';
     setHeistSprite('Idle', 1, 16);
     let idleFrame = 1;
     clearInterval(heistIdleTimer);
@@ -2567,11 +2614,17 @@ function openHeistGame() {
         idleFrame = idleFrame >= 16 ? 1 : idleFrame + 1;
         setHeistSprite('Idle', idleFrame, 16);
     }, 100);
+    heistGuide.hidden = false;
+    heistStartButton.textContent = 'เริ่มเล่น';
     heistModal.showModal();
+    heistStartButton.focus();
 }
 
-$('santaHeist').onclick = openHeistGame;
-$('startHeist').onclick = startHeistGame;
+$('santaHeist').onclick = () => {
+    gamesMenu.close();
+    openHeistGame();
+};
+heistStartButton.onclick = startHeistGame;
 $('closeHeist').onclick = () => {
     stopHeistGame();
     heistModal.close();
@@ -2586,12 +2639,13 @@ $('heistRight').onclick = () => moveHeistLane(1);
 $('heistJump').onclick = () => setHeistAction('jump');
 $('heistSlide').onclick = () => setHeistAction('slide');
 
-let heistSwipeStart = null;
 heistBoard.addEventListener('pointerdown', event => {
-    heistSwipeStart = { x: event.clientX, y: event.clientY };
+    if (!heistRunning || !event.isPrimary || event.button !== 0) return;
+    heistBoard.setPointerCapture(event.pointerId);
+    heistSwipeStart = { id: event.pointerId, x: event.clientX, y: event.clientY };
 });
 heistBoard.addEventListener('pointerup', event => {
-    if (!heistSwipeStart || !heistRunning) return;
+    if (heistSwipeStart?.id !== event.pointerId) return;
     const dx = event.clientX - heistSwipeStart.x;
     const dy = event.clientY - heistSwipeStart.y;
     heistSwipeStart = null;
@@ -2602,29 +2656,30 @@ heistBoard.addEventListener('pointerup', event => {
         setHeistAction(dy < 0 ? 'jump' : 'slide');
     }
 });
-heistBoard.addEventListener('pointercancel', () => {
-    heistSwipeStart = null;
+heistBoard.addEventListener('lostpointercapture', event => {
+    if (heistSwipeStart?.id === event.pointerId) heistSwipeStart = null;
 });
 
-document.addEventListener('keydown', event => {
-    if (!heistRunning || !heistModal.open) return;
-    const key = event.key.toLowerCase();
-    if (key === 'arrowleft' || key === 'a') {
-        event.preventDefault();
-        moveHeistLane(-1);
-    }
-    if (key === 'arrowright' || key === 'd') {
-        event.preventDefault();
-        moveHeistLane(1);
-    }
-    if (key === 'arrowup' || key === 'w' || key === ' ') {
-        event.preventDefault();
-        setHeistAction('jump');
-    }
-    if (key === 'arrowdown' || key === 's') {
-        event.preventDefault();
-        setHeistAction('slide');
-    }
+const heistKeys = new Map([
+    ['ArrowLeft', () => moveHeistLane(-1)],
+    ['ArrowRight', () => moveHeistLane(1)],
+    ['ArrowUp', () => setHeistAction('jump')],
+    ['ArrowDown', () => setHeistAction('slide')]
+]);
+heistKeys.set('KeyA', heistKeys.get('ArrowLeft'));
+heistKeys.set('KeyD', heistKeys.get('ArrowRight'));
+heistKeys.set('KeyW', heistKeys.get('ArrowUp'));
+heistKeys.set('KeyS', heistKeys.get('ArrowDown'));
+
+heistModal.addEventListener('keydown', event => {
+    if (!heistRunning || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return;
+    const action = event.code === 'Space' && !event.target.closest('button')
+        ? heistKeys.get('ArrowUp')
+        : heistKeys.get(event.code) ?? heistKeys.get(event.key);
+    if (!action) return;
+
+    event.preventDefault();
+    if (!event.repeat) action();
 });
 
 window.testHeist = openHeistGame;
@@ -2637,6 +2692,7 @@ const memoryModal = $('memoryModal');
 const memoryBoard = $('memoryBoard');
 let memoryStartedAt = 0;
 let memoryTimer = null;
+let memoryMismatchTimer = null;
 let memoryMoves = 0;
 let memoryPairs = 0;
 let memoryLocked = false;
@@ -2677,13 +2733,19 @@ function finishMemoryGame() {
 
     show(
         reward === 2 ? 'LEGENDARY' : 'EPIC',
-        'Christmas memory complete!',
-        `จับคู่ครบใน ${memoryMoves} ครั้ง · ได้รับ ${reward} กล่องของขวัญ`
+        'จับคู่ครบแล้ว!',
+        `เปิดไพ่ ${memoryMoves} ครั้ง · เวลา ${formatMemoryTime(elapsed)} · ได้รับ ${reward} กล่องของขวัญ`,
+        openMemoryGame
     );
 }
 
-function startMemoryGame() {
+function stopMemoryGame() {
     clearInterval(memoryTimer);
+    clearTimeout(memoryMismatchTimer);
+}
+
+function startMemoryGame() {
+    stopMemoryGame();
     memoryMoves = 0;
     memoryPairs = 0;
     memoryLocked = false;
@@ -2696,12 +2758,14 @@ function startMemoryGame() {
     const symbols = ['🎄', '🎁', '🔔', '⭐', '🦌', '⛄'];
     const cards = shuffleMemoryItems([...symbols, ...symbols]);
 
-    cards.forEach(symbol => {
+    cards.forEach((symbol, index) => {
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'memory-card';
         card.dataset.symbol = symbol;
-        card.setAttribute('aria-label', 'ไพ่คริสต์มาส');
+        card.dataset.label = `ไพ่ใบที่ ${index + 1}`;
+        const cardLabel = card.dataset.label;
+        card.setAttribute('aria-label', cardLabel);
         card.textContent = symbol;
         card.onclick = () => {
             if (
@@ -2711,6 +2775,7 @@ function startMemoryGame() {
             ) return;
 
             card.classList.add('flipped');
+            card.setAttribute('aria-label', `${cardLabel} ${symbol}`);
             const flipped = [...memoryBoard.querySelectorAll('.memory-card.flipped')];
 
             if (flipped.length === 1) return;
@@ -2722,6 +2787,7 @@ function startMemoryGame() {
                 flipped.forEach(matchedCard => {
                     matchedCard.classList.remove('flipped');
                     matchedCard.classList.add('matched');
+                    matchedCard.setAttribute('aria-label', `${symbol} จับคู่แล้ว`);
                 });
                 memoryPairs++;
                 $('memoryPairs').textContent = `${memoryPairs}/6`;
@@ -2730,8 +2796,11 @@ function startMemoryGame() {
                 if (memoryPairs === 6) finishMemoryGame();
             } else {
                 memoryLocked = true;
-                setTimeout(() => {
-                    flipped.forEach(hiddenCard => hiddenCard.classList.remove('flipped'));
+                memoryMismatchTimer = setTimeout(() => {
+                    flipped.forEach(hiddenCard => {
+                        hiddenCard.classList.remove('flipped');
+                        hiddenCard.setAttribute('aria-label', hiddenCard.dataset.label);
+                    });
                     memoryLocked = false;
                 }, 650);
             }
@@ -2745,20 +2814,26 @@ function startMemoryGame() {
     }, 250);
 }
 
-$('memory').onclick = () => {
+function openMemoryGame() {
     closeThemePanel();
     if (memoryModal.open) return;
     memoryModal.showModal();
     startMemoryGame();
+    memoryBoard.firstElementChild.focus();
+}
+
+$('memory').onclick = () => {
+    gamesMenu.close();
+    openMemoryGame();
 };
 $('closeMemory').onclick = () => {
-    clearInterval(memoryTimer);
+    stopMemoryGame();
     memoryModal.close();
 };
 $('startMemory').onclick = startMemoryGame;
 memoryModal.addEventListener('cancel', event => {
     event.preventDefault();
-    clearInterval(memoryTimer);
+    stopMemoryGame();
     memoryModal.close();
 });
 
